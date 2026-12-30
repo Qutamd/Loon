@@ -1,8 +1,9 @@
 
-#!name = IPPure 信息概览
-#!desc = 查询指定节点 IP 地址、ISP、ASN、地理位置及风险系数
+#!name = IPPure
+#!desc = 通过 IPPure 接口检测指定节点的 IP 质量
 #!author = Qutamd
-#!homepage = https://github.com/Qutamd/IP_Pure
+#!icon = https://ippure.com/favicon.ico
+#!homepage = https://ippure.com/
 #!loon_version = 3.5.1(983)
 #!tag = IP查询,IP质量
 
