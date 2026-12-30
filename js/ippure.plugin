@@ -8,4 +8,4 @@
 #!tag = IP查询,IP质量
 
 [Script]
-generic script-path=https://raw.githubusercontent.com/Qutamd/IP_Pure/main/IP_Pure.js,tag=IPPure,img-url=leaf,timeout=30,enable=true
+generic script-path=https://raw.githubusercontent.com/Qutamd/IP_Pure/main/IP_Pure.js,tag=IPPure,img_url=leaf,timeout=30,enable=true
