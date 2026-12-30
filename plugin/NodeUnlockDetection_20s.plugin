@@ -1,5 +1,5 @@
 
-#!name = 节点网速测试
+#!name = 节点20s网速测试
 #!desc = 测试当前节点下载速度、网络延迟及测试耗时
 #!author = Qutamd
 #!homepage = https://github.com/Qutamd/Loon
