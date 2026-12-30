@@ -1,1 +1,9 @@
 
+#!name = 节点网速测试
+#!desc = 测试当前节点下载速度、网络延迟及测试耗时
+#!author = Qutamd
+#!homepage = https://github.com/Qutamd/Loon
+#!tag = 节点测速,网络工具
+
+[Script]
+generic then script("https://https://raw.githubusercontent.com/Qutamd/Loon/refs/heads/main/JS/NodeUnlockDetection_20s.js", "title=节点网速测试&mb=4") with tag="节点网速测试", img_url="speedometer.system", timeout=30
