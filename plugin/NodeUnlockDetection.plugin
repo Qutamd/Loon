@@ -2,6 +2,7 @@
 #!name = 节点测速
 #!desc = 测试当前节点下载速度、网络延迟及测试耗时
 #!author = Qutamd
+#!icon = https://raw.githubusercontent.com/Qutamd/Loon/main/icon/speedtest%281%29.png
 #!homepage = https://github.com/Qutamd/Loon
 #!tag = 节点测速,网络工具
 
