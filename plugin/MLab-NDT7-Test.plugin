@@ -1,7 +1,0 @@
-#!name = M-Lab NDT7 双向测速
-#!desc = M-Lab NDT7 下载与上传测速，支持服务端 TCPInfo 上传统计
-#!author = Qutamd
-#!icon = https://www.measurementlab.net/static/img/logo.svg
-
-[Script]
-generic then script("https://raw.githubusercontent.com/Qutamd/Loon/refs/heads/main/Scripts/MLab-NDT7-Test.js") with tag="M-Lab NDT7 双向测速", img_url="speedometer", timeout=60
