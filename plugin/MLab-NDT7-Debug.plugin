@@ -1,8 +1,0 @@
-#!name = M-Lab NDT7 上传诊断
-#!desc = M-Lab NDT7 双向测速及 WebSocket 上传诊断日志
-#!author = Qutamd
-#!icon = https://www.measurementlab.net/static/img/logo.svg
-#!loon_version = 3.5.1(983)
-
-[Script]
-generic then script("https://raw.githubusercontent.com/Qutamd/Loon/refs/heads/main/Scripts/MLab-NDT7-Debug.js") with tag="M-Lab NDT7 上传诊断", timeout=60
