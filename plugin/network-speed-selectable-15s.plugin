@@ -5,5 +5,11 @@
 #!homepage = https://github.com/Qutamd/Loon
 #!tag = 节点测速,网络工具
 
+[Argument]
+platform = select,"cloudflare","librespeed-sg","librespeed-jp","librespeed-eu","librespeed-us",tag=测速平台,desc=选择测速服务器
+seconds = select,15,5,10,20,30,type=number,tag=测试时长,desc=选择测速持续时间
+threads = select,4,1,2,4,8,type=number,tag=并发线程,desc=选择测速线程数
+
 [Script]
-generic then script("https://raw.githubusercontent.com/Qutamd/Loon/main/Scripts/network-speed-selectable-15s.js", "title=节点网速测试&mb=4") with tag="节点测速", img_url="speedometer.system", timeout=30
+generic then script("https://raw.githubusercontent.com/Qutamd/Loon/main/Scripts/network-speed-selectable-15s.js", {${platform}, ${seconds}, ${threads}}) with tag="节点网速测试", img_url="speedometer.system", timeout=60
+
