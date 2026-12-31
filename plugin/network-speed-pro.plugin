@@ -7,8 +7,8 @@
 #!loon_version = 3.5.1(983)
 
 [Argument]
-platform = select,"cloudflare","mlab","librespeed-sg","librespeed-jp","librespeed-eu","librespeed-us",type=string,tag=测速平台,desc=选择测速服务器
-mode = select,"time","size",type=string,tag=测速模式,desc=time固定时长 size固定下载量
+platform = select,"Cloudflare（全球）","M-Lab NDT7（Google 测速技术）","LibreSpeed（新加坡服务器）","LibreSpeed（日本服务器）","LibreSpeed（欧洲服务器）","LibreSpeed（美国服务器）",type=string,tag=测速平台,desc=选择测速服务器
+mode = select,"time","size",type=string,tag=测速模式,desc=time固定时长 size固定数据量
 direction = select,"download","upload","both",type=string,tag=测速方向,desc=下载 上传 双向
 seconds = select,15,5,10,20,30,type=number,tag=测试时长,desc=固定时长模式使用
 mb = select,4,10,20,50,100,type=number,tag=下载量,desc=固定数据量模式使用
