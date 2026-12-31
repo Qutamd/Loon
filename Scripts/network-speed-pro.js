@@ -108,9 +108,10 @@ function clamp(value, fallback, allowed) {
   return allowed.includes(n) ? n : fallback;
 }
 
-const seconds = clamp(args.seconds, 15, [5, 10, 15, 20, 30]);
+// 默认测试时长：10 秒
+const seconds = clamp(args.seconds, 10, [5, 10, 15, 20, 30]);
 
-// 默认下载量修改为 20 MB
+// 默认下载量：20 MB
 const mb = clamp(args.mb, 20, [4, 10, 20, 50, 100]);
 
 const threads = clamp(args.threads, 1, [1, 2, 4, 8]);
@@ -1798,7 +1799,6 @@ function resultText(label, result) {
 
   output += `测试时间：${new Date().toLocaleString()}`;
 
-  // 结果标题去掉 Pro
   finish("节点测速", output);
 
 })().catch(error => {
