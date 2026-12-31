@@ -14,7 +14,9 @@
  * Cloudflare 支持下载和上传。
  * LibreSpeed 选项目前只用于下载测试。
  * M-Lab NDT7 使用单条 WebSocket 连接，不支持多线程。
- * NDT7 每个方向的测试时长最多按 10 秒执行。
+ * M-Lab 固定时长模式按设定时长执行。
+ * M-Lab 固定数据量模式由客户端目标数据量控制停止。
+ * M-Lab 服务端可能主动关闭连接，实际完成量以结果为准。
  */
 
 const CONFIG = {
@@ -139,7 +141,10 @@ function finish(title, message) {
 
 function runMLab() {
   const M = {
-    TEST_DURATION: Math.min(seconds, 10) * 1000,
+    // 固定时长模式使用此时长。
+    // 固定数据量模式不使用此时间限制。
+    TEST_DURATION: seconds * 1000,
+
     MESSAGE_SIZE: 16384,
     SUBPROTOCOL: "net.measurementlab.ndt.v7",
     MAX_BUFFERED: 256 * 1024,
@@ -501,7 +506,11 @@ function runMLab() {
       log("下载完成", {
         bytes: result.bytes,
         messages: result.messages,
-        reason: reason
+        reason: reason,
+        targetBytes: isSizeMode() ? targetBytes : null,
+        targetReached: isSizeMode()
+          ? result.bytes >= targetBytes
+          : null
       });
 
       safeClose(ws);
@@ -524,12 +533,17 @@ function runMLab() {
 
         log("下载连接成功", {
           protocol: ws.protocol || "",
-          mode: mode
+          mode: mode,
+          targetBytes: isSizeMode() ? targetBytes : null
         });
 
-        durationTimer = setTimeout(function () {
-          completeDownload("达到测试时长");
-        }, M.TEST_DURATION);
+        // 固定时长模式才启用计时器。
+        // 固定数据量模式等待接收达到目标数据量。
+        if (!isSizeMode()) {
+          durationTimer = setTimeout(function () {
+            completeDownload("达到测试时长");
+          }, M.TEST_DURATION);
+        }
       };
 
       ws.onmessage = function (event) {
@@ -662,7 +676,11 @@ function runMLab() {
         serverSource: result.serverSource,
         tcpBytes: result.tcpBytes,
         appBytes: result.appBytes,
-        pauseCount: pauseCount
+        pauseCount: pauseCount,
+        targetBytes: isSizeMode() ? targetBytes : null,
+        targetReached: isSizeMode()
+          ? result.bytes >= targetBytes
+          : null
       });
 
       safeClose(ws);
@@ -702,11 +720,15 @@ function runMLab() {
         return;
       }
 
-      const elapsed = Date.now() - result.startTime;
+      // 固定时长模式检查时间。
+      // 固定数据量模式不受时间限制。
+      if (!isSizeMode()) {
+        const elapsed = Date.now() - result.startTime;
 
-      if (elapsed >= M.TEST_DURATION) {
-        stopSending("达到测试时长");
-        return;
+        if (elapsed >= M.TEST_DURATION) {
+          stopSending("达到测试时长");
+          return;
+        }
       }
 
       if (
@@ -798,14 +820,18 @@ function runMLab() {
         log("上传连接成功", {
           protocol: ws.protocol || "",
           messageSize: M.MESSAGE_SIZE,
-          mode: mode
+          mode: mode,
+          targetBytes: isSizeMode() ? targetBytes : null
         });
 
         sendNext();
 
-        durationTimer = setTimeout(function () {
-          stopSending("达到测试时长");
-        }, M.TEST_DURATION);
+        // 固定时长模式才启用计时器。
+        if (!isSizeMode()) {
+          durationTimer = setTimeout(function () {
+            stopSending("达到测试时长");
+          }, M.TEST_DURATION);
+        }
 
         statusTimer = setInterval(function () {
           if (completed || M.finished) return;
@@ -870,6 +896,8 @@ function runMLab() {
 
     if (!d) return "";
 
+    const reached = d.bytes >= getTargetBytes();
+
     return (
       "【下载测速】" +
       "\n平均速度：" + mFormatSpeed(d.averageMbps) +
@@ -878,7 +906,11 @@ function runMLab() {
       "\n消息数量：" + d.messages +
       "\n测试耗时：" +
       ((d.endTime - d.startTime) / 1000).toFixed(2) +
-      " 秒"
+      " 秒" +
+      (isSizeMode()
+        ? "\n目标数据量：" + mb + " MB" +
+          "\n数据量状态：" + (reached ? "已达到目标" : "未达到目标")
+        : "")
     );
   }
 
@@ -886,6 +918,8 @@ function runMLab() {
     const u = M.uploadResult;
 
     if (!u) return "";
+
+    const reached = u.bytes >= getTargetBytes();
 
     return (
       "【上传测速】" +
@@ -903,7 +937,11 @@ function runMLab() {
       "\n服务端消息数量：" + u.messages +
       "\n测试耗时：" +
       ((u.endTime - u.startTime) / 1000).toFixed(2) +
-      " 秒"
+      " 秒" +
+      (isSizeMode()
+        ? "\n目标数据量：" + mb + " MB" +
+          "\n数据量状态：" + (reached ? "已达到目标" : "未达到目标")
+        : "")
     );
   }
 
@@ -912,13 +950,28 @@ function runMLab() {
       "测速平台：M-Lab NDT7" +
       "\n服务器位置：" + M.serverLocation +
       "\n服务器机器：" + M.serverMachine +
-      "\n当前入口节点：" + nodeName +
+      "\n当前入口节点：" + (nodeName || "当前策略") +
       "\n测速模式：" +
       (isSizeMode() ? "固定数据量" : "固定时长") +
-      "\n目标时长：" + (M.TEST_DURATION / 1000) + " 秒" +
-      "\n目标数据量：" + mb + " MB" +
+      (isSizeMode()
+        ? "\n目标数据量：" + mb + " MB"
+        : "\n目标时长：" + seconds + " 秒") +
       "\n并发线程：单 WebSocket 连接" +
       "\n------------------------------"
+    );
+  }
+
+  function getStatisticsText() {
+    return (
+      "\n\n【统计说明】" +
+      "\n1. 上传主速度优先采用服务端 AppInfo.NumBytes。" +
+      "\n2. AppInfo 不存在时，使用 TCPInfo.BytesReceived。" +
+      "\n3. BytesAcked 是服务端发送方向，不用于计算上传。" +
+      "\n4. 客户端发送速度仅代表 send() 提交的数据量。" +
+      "\n5. TCP 层统计包含 WebSocket、TLS、TCP/IP 等开销。" +
+      "\n6. 固定时长模式按照设定秒数停止。" +
+      "\n7. 固定数据量模式由客户端收发数据量控制停止。" +
+      "\n8. 服务端可能提前关闭连接，未达到目标时会明确标记。"
     );
   }
 
@@ -933,15 +986,7 @@ function runMLab() {
       output += "\n" + getUploadText();
     }
 
-    output +=
-      "\n\n【统计说明】" +
-      "\n1. 上传主速度优先采用服务端 AppInfo.NumBytes。" +
-      "\n2. AppInfo 不存在时，使用 TCPInfo.BytesReceived。" +
-      "\n3. BytesAcked 是服务端发送方向，不用于计算上传。" +
-      "\n4. 客户端发送速度仅代表 send() 提交的数据量。" +
-      "\n5. TCP 层统计包含 WebSocket、TLS、TCP/IP 等开销。" +
-      "\n6. NDT7 每个方向最长按 10 秒执行。" +
-      "\n7. 固定数据量模式以客户端收发量作为停止条件。";
+    output += getStatisticsText();
 
     mFinish("M-Lab NDT7 测速完成", output);
   }
@@ -954,35 +999,39 @@ function runMLab() {
     output += "\n" + getDownloadText();
     output += "\n\n" + getUploadText();
 
-    output +=
-      "\n\n【统计说明】" +
-      "\n1. 上传主速度优先采用服务端 AppInfo.NumBytes。" +
-      "\n2. AppInfo 不存在时，使用 TCPInfo.BytesReceived。" +
-      "\n3. BytesAcked 是服务端发送方向，不用于计算上传。" +
-      "\n4. 客户端发送速度仅代表 send() 提交的数据量。" +
-      "\n5. TCP 层统计包含 WebSocket、TLS、TCP/IP 等开销。" +
-      "\n6. NDT7 每个方向最长按 10 秒执行。" +
-      "\n7. 固定数据量模式以客户端收发量作为停止条件。";
+    output += getStatisticsText();
 
     mFinish("M-Lab NDT7 双向测速完成", output);
   }
 
+  // 固定数据量模式给予较长的安全时间。
+  // 固定时长模式继续使用 35 秒保护。
+  const globalTimeout = isSizeMode()
+    ? 30 * 60 * 1000
+    : 35000;
+
   M.globalTimer = setTimeout(function () {
-    log("全局超时", "35 秒保护触发");
+    log("全局超时", {
+      timeout: globalTimeout,
+      mode: mode
+    });
 
     mFinish(
       "M-Lab 测速超时",
-      "测试未能在规定时间内完成，请检查网络及 WebSocket 连接。"
+      "测试超过安全时间限制，未能完成目标数据量。" +
+      "\n请检查网络、WebSocket 连接及服务端是否提前关闭。"
     );
-  }, 35000);
+  }, globalTimeout);
 
   log("脚本启动", {
     node: nodeName,
     direction: direction,
     mode: mode,
     testDuration: M.TEST_DURATION,
+    targetMB: mb,
     messageSize: M.MESSAGE_SIZE,
-    maxBuffered: M.MAX_BUFFERED
+    maxBuffered: M.MAX_BUFFERED,
+    globalTimeout: globalTimeout
   });
 
   discoverServer();
@@ -1295,7 +1344,7 @@ function resultText(label, result) {
 
   let output =
     `测速平台：${selected.name}\n` +
-    `测速模式：${mode === "size" ? "固定下载量" : "固定时长"}\n` +
+    `测速模式：${mode === "size" ? "固定数据量" : "固定时长"}\n` +
     `测速方向：${
       direction === "both"
         ? "双向"
