@@ -7,8 +7,8 @@
 
 [Argument]
 platform = select,"Cloudflare（全球）","M-Lab NDT7（Google 测速技术）","LibreSpeed（新加坡服务器）","LibreSpeed（日本服务器）","LibreSpeed（欧洲服务器）","LibreSpeed（美国服务器）",type=string,tag=测速平台,desc=选择测速服务器
-mode = select,"time","size",type=string,tag=测速模式,desc=time(固定时长) size(固定数据量)
-direction = select,"download","upload","both",type=string,tag=测速方向,desc=下载 上传 双向
+mode = select,"time","size",type=string,tag=测速模式,desc=time(固定时长) ,size(固定数据量)
+direction = select,"download","upload","both",type=string,tag=测速方向,desc=download(下载), upload(上传), both(双向)
 seconds = select,"15秒","5秒","10秒","20秒","30秒",type=string,tag=测试时长,desc=固定时长模式使用
 mb = select,"20 MB","4 MB","10 MB","50 MB","100 MB",type=string,tag=下载量,desc=固定数据量模式使用
 threads = select,1,2,4,8,type=number,tag=并发线程,desc=默认单线程
