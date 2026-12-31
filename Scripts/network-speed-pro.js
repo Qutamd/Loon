@@ -1196,8 +1196,9 @@ function runMLab() {
   function getCommonText() {
     return (
       "测速平台：M-Lab NDT7" +
-      "\n服务器位置：" + M.serverLocation +
-      "\n服务器机器：" + M.serverMachine +
+      "\n测试时间：" + new Date().toLocaleString() +
+      "\n测速服务器位置：" + M.serverLocation +
+      "\n测速服务器机器：" + M.serverMachine +
       "\n当前入口节点：" + (nodeName || "当前策略") +
       "\n测速模式：" +
       (isSizeMode() ? "固定数据量" : "固定时长") +
@@ -1757,8 +1758,8 @@ function resultText(label, result) {
 
   let output =
     `测速平台：${selected.name}\n` +
-    `服务器位置：${serverLocation}\n` +
-    `服务器机器：${serverMachine}\n` +
+    `测速服务器位置：${serverLocation}\n` +
+    `测速服务器机器：${serverMachine}\n` +
     `测速模式：${mode === "size" ? "固定数据量" : "固定时长"}\n` +
     `测速方向：${
       direction === "both"
