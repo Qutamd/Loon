@@ -2,7 +2,7 @@
 #!name = 节点测速Pro
 #!desc = 多模式下载、上传、双向测速，支持峰值统计及 M-Lab NDT7
 #!author = Qutamd
-#!icon = https://raw.githubusercontent.com/Qutamd/Loon/main/icon/speedtest%282%29.png
+#!icon = https://cdn.jsdelivr.net/gh/Qutamd/Loon@main/icon/speedtest(2).png
 #!tag = 节点测速,网络工具
 #!loon_version = 3.5.1(983)
 
