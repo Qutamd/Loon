@@ -1,4 +1,3 @@
-
 /*
  * Loon 节点测速 Pro
  * 作者：Qutamd
@@ -7,12 +6,16 @@
  * 1. 固定测试时长 / 固定数据量
  * 2. 下载 / 上传 / 双向测速
  * 3. 单线程 / 2线程 / 4线程 / 8线程
- * 4. 平均速度、1秒窗口峰值、累计流量、实际耗时
+ * 4. 平均速度、最高峰值、累计流量、实际耗时
  * 5. M-Lab NDT7 下载 / 上传 / 双向测速
- * 6. Cloudflare / LibreSpeed / M-Lab 服务器位置及机器标识
+ * 6. Cloudflare 接入机房识别
+ * 7. LibreSpeed 服务器区域及主机名显示
+ * 8. M-Lab 国家及城市中文显示
  *
  * 速度单位：MB/s 在前，Mbps 在后。
  * 换算采用十进制：1 MB/s = 8 Mbps。
+ *
+ * 双向测速：下载完成后再进行上传。
  */
 
 const CONFIG = {
@@ -20,61 +23,61 @@ const CONFIG = {
     name: "Cloudflare（全球）",
     download: true,
     upload: true,
-    country: "",
+    location: "Cloudflare 全球边缘网络",
+    machine: "Cloudflare Edge（边缘网络）",
     downloadUrl: bytes =>
       `https://speed.cloudflare.com/__down?bytes=${bytes}&rand=${Date.now()}_${Math.random()}`,
     pingUrl: () =>
       `https://speed.cloudflare.com/__down?bytes=1&rand=${Date.now()}_${Math.random()}`,
-    uploadUrl: "https://speed.cloudflare.com/__up",
-    host: "speed.cloudflare.com"
+    uploadUrl: "https://speed.cloudflare.com/__up"
   },
 
   "librespeed-sg": {
     name: "LibreSpeed（新加坡服务器）",
     download: true,
     upload: false,
-    country: "SG",
+    location: "Singapore「新加坡」",
+    machine: "speedtest.dsgroupmedia.com",
     downloadUrl: bytes =>
       `https://speedtest.dsgroupmedia.com/backend/garbage.php?ckSize=${Math.max(1, Math.ceil(bytes / 1048576))}&rand=${Date.now()}_${Math.random()}`,
     pingUrl: () =>
-      `https://speedtest.dsgroupmedia.com/backend/empty.php?rand=${Date.now()}_${Math.random()}`,
-    host: "speedtest.dsgroupmedia.com"
+      `https://speedtest.dsgroupmedia.com/backend/empty.php?rand=${Date.now()}_${Math.random()}`
   },
 
   "librespeed-jp": {
     name: "LibreSpeed（日本服务器）",
     download: true,
     upload: false,
-    country: "JP",
+    location: "Japan「日本」",
+    machine: "librespeed.a573.net",
     downloadUrl: bytes =>
       `https://librespeed.a573.net/backend/garbage.php?ckSize=${Math.max(1, Math.ceil(bytes / 1048576))}&rand=${Date.now()}_${Math.random()}`,
     pingUrl: () =>
-      `https://librespeed.a573.net/backend/empty.php?rand=${Date.now()}_${Math.random()}`,
-    host: "librespeed.a573.net"
+      `https://librespeed.a573.net/backend/empty.php?rand=${Date.now()}_${Math.random()}`
   },
 
   "librespeed-eu": {
     name: "LibreSpeed（欧洲服务器）",
     download: true,
     upload: false,
-    country: "DE",
+    location: "Europe「欧洲，具体国家未确认」",
+    machine: "de4.backend.librespeed.org",
     downloadUrl: bytes =>
       `https://de4.backend.librespeed.org/garbage.php?ckSize=${Math.max(1, Math.ceil(bytes / 1048576))}&rand=${Date.now()}_${Math.random()}`,
     pingUrl: () =>
-      `https://de4.backend.librespeed.org/empty.php?rand=${Date.now()}_${Math.random()}`,
-    host: "de4.backend.librespeed.org"
+      `https://de4.backend.librespeed.org/empty.php?rand=${Date.now()}_${Math.random()}`
   },
 
   "librespeed-us": {
     name: "LibreSpeed（美国服务器）",
     download: true,
     upload: false,
-    country: "US",
+    location: "United States「美国，配置区域」",
+    machine: "speed.riverside.rocks",
     downloadUrl: bytes =>
       `https://speed.riverside.rocks/garbage.php?ckSize=${Math.max(1, Math.ceil(bytes / 1048576))}&rand=${Date.now()}_${Math.random()}`,
     pingUrl: () =>
-      `https://speed.riverside.rocks/backend/empty.php?rand=${Date.now()}_${Math.random()}`,
-    host: "speed.riverside.rocks"
+      `https://speed.riverside.rocks/backend/empty.php?rand=${Date.now()}_${Math.random()}`
   }
 };
 
@@ -84,7 +87,6 @@ const args = typeof $argument === "object" && $argument
 
 const platformAliases = {
   "Cloudflare（全球）": "cloudflare",
-  "M-Lab NDT7": "mlab",
   "M-Lab NDT7（Google 测速技术）": "mlab",
   "LibreSpeed（新加坡服务器）": "librespeed-sg",
   "LibreSpeed（日本服务器）": "librespeed-jp",
@@ -130,12 +132,12 @@ function sleep(ms) {
 function formatBytes(bytes) {
   bytes = Number(bytes) || 0;
 
-  if (bytes >= 1024 * 1024) {
-    return (bytes / 1024 / 1024).toFixed(2) + " MB";
+  if (bytes >= 1000000) {
+    return (bytes / 1000000).toFixed(2) + " MB";
   }
 
-  if (bytes >= 1024) {
-    return (bytes / 1024).toFixed(1) + " KB";
+  if (bytes >= 1000) {
+    return (bytes / 1000).toFixed(1) + " KB";
   }
 
   return bytes.toFixed(0) + " Bytes";
@@ -161,276 +163,329 @@ function finish(title, message) {
 }
 
 /* =========================================================
- * 服务器位置识别
+ * 地理位置映射
  * ========================================================= */
 
-const COUNTRY_NAMES = {
-  JP: { en: "Japan", zh: "日本" },
-  SG: { en: "Singapore", zh: "新加坡" },
-  HK: { en: "Hong Kong", zh: "中国香港" },
-  TW: { en: "Taiwan", zh: "中国台湾" },
-  KR: { en: "South Korea", zh: "韩国" },
-  US: { en: "United States", zh: "美国" },
-  DE: { en: "Germany", zh: "德国" },
-  GB: { en: "United Kingdom", zh: "英国" },
-  FR: { en: "France", zh: "法国" },
-  NL: { en: "Netherlands", zh: "荷兰" },
-  AU: { en: "Australia", zh: "澳大利亚" },
-  CA: { en: "Canada", zh: "加拿大" },
-  IN: { en: "India", zh: "印度" },
-  TH: { en: "Thailand", zh: "泰国" },
-  MY: { en: "Malaysia", zh: "马来西亚" },
-  ID: { en: "Indonesia", zh: "印度尼西亚" },
-  PH: { en: "Philippines", zh: "菲律宾" },
-  VN: { en: "Vietnam", zh: "越南" },
-  BR: { en: "Brazil", zh: "巴西" },
-  IT: { en: "Italy", zh: "意大利" },
-  ES: { en: "Spain", zh: "西班牙" },
-  CH: { en: "Switzerland", zh: "瑞士" },
-  SE: { en: "Sweden", zh: "瑞典" },
-  FI: { en: "Finland", zh: "芬兰" },
-  NO: { en: "Norway", zh: "挪威" },
-  AE: { en: "United Arab Emirates", zh: "阿联酋" },
-  RU: { en: "Russia", zh: "俄罗斯" }
+const COUNTRY_ZH = {
+  US: "美国",
+  USA: "美国",
+  JP: "日本",
+  JPN: "日本",
+  SG: "新加坡",
+  SGP: "新加坡",
+  DE: "德国",
+  DEU: "德国",
+  NL: "荷兰",
+  NLD: "荷兰",
+  GB: "英国",
+  GBR: "英国",
+  UK: "英国",
+  FR: "法国",
+  FRA: "法国",
+  CA: "加拿大",
+  CAN: "加拿大",
+  AU: "澳大利亚",
+  AUS: "澳大利亚",
+  HK: "中国香港",
+  TW: "中国台湾",
+  KR: "韩国",
+  KOR: "韩国",
+  IN: "印度",
+  IND: "印度",
+  BR: "巴西",
+  BRA: "巴西",
+  ES: "西班牙",
+  ESP: "西班牙",
+  IT: "意大利",
+  ITA: "意大利",
+  CH: "瑞士",
+  CHE: "瑞士",
+  SE: "瑞典",
+  SWE: "瑞典",
+  FI: "芬兰",
+  FIN: "芬兰",
+  NO: "挪威",
+  NOR: "挪威",
+  PL: "波兰",
+  POL: "波兰",
+  IE: "爱尔兰",
+  IRL: "爱尔兰",
+  BE: "比利时",
+  BEL: "比利时",
+  AT: "奥地利",
+  AUT: "奥地利",
+  CZ: "捷克",
+  CZE: "捷克",
+  RU: "俄罗斯",
+  RUS: "俄罗斯",
+  TH: "泰国",
+  THA: "泰国",
+  ID: "印度尼西亚",
+  IDN: "印度尼西亚",
+  MY: "马来西亚",
+  MYS: "马来西亚",
+  PH: "菲律宾",
+  PHL: "菲律宾",
+  VN: "越南",
+  VNM: "越南",
+  CN: "中国",
+  CHN: "中国",
+  NZ: "新西兰",
+  NZL: "新西兰",
+  MX: "墨西哥",
+  MEX: "墨西哥",
+  AR: "阿根廷",
+  ARG: "阿根廷",
+  ZA: "南非",
+  ZAF: "南非",
+  TR: "土耳其",
+  TUR: "土耳其",
+  AE: "阿联酋",
+  ARE: "阿联酋",
+  IL: "以色列",
+  ISR: "以色列",
+  PT: "葡萄牙",
+  PRT: "葡萄牙",
+  GR: "希腊",
+  GRC: "希腊",
+  RO: "罗马尼亚",
+  ROU: "罗马尼亚",
+  HU: "匈牙利",
+  HUN: "匈牙利",
+  DK: "丹麦",
+  DNK: "丹麦"
 };
 
-const CITY_NAMES = {
-  Tokyo: "东京",
-  Osaka: "大阪",
-  Kyoto: "京都",
-  Yokohama: "横滨",
-  Nagoya: "名古屋",
-  Singapore: "新加坡",
+const COUNTRY_NAME_ZH = {
+  "United States": "美国",
+  "United States of America": "美国",
+  "Japan": "日本",
+  "Singapore": "新加坡",
+  "Germany": "德国",
+  "Netherlands": "荷兰",
+  "United Kingdom": "英国",
+  "France": "法国",
+  "Canada": "加拿大",
+  "Australia": "澳大利亚",
+  "Hong Kong": "中国香港",
+  "Taiwan": "中国台湾",
+  "South Korea": "韩国",
+  "Korea": "韩国",
+  "India": "印度",
+  "Brazil": "巴西",
+  "Spain": "西班牙",
+  "Italy": "意大利",
+  "Switzerland": "瑞士",
+  "Sweden": "瑞典",
+  "Finland": "芬兰",
+  "Norway": "挪威",
+  "Poland": "波兰",
+  "Ireland": "爱尔兰",
+  "Belgium": "比利时",
+  "Austria": "奥地利",
+  "Czech Republic": "捷克",
+  "Czechia": "捷克",
+  "Russia": "俄罗斯",
+  "Thailand": "泰国",
+  "Indonesia": "印度尼西亚",
+  "Malaysia": "马来西亚",
+  "Philippines": "菲律宾",
+  "Vietnam": "越南",
+  "China": "中国",
+  "New Zealand": "新西兰",
+  "Mexico": "墨西哥",
+  "Argentina": "阿根廷",
+  "South Africa": "南非",
+  "Turkey": "土耳其",
+  "Türkiye": "土耳其",
+  "United Arab Emirates": "阿联酋",
+  "Israel": "以色列",
+  "Portugal": "葡萄牙",
+  "Greece": "希腊",
+  "Romania": "罗马尼亚",
+  "Hungary": "匈牙利",
+  "Denmark": "丹麦"
+};
+
+const CITY_ZH = {
+  "Tokyo": "东京",
+  "Osaka": "大阪",
+  "Nagoya": "名古屋",
+  "Fukuoka": "福冈",
+  "Sapporo": "札幌",
+  "Singapore": "新加坡",
   "Hong Kong": "香港",
-  Taipei: "台北",
-  Seoul: "首尔",
-  "Los Angeles": "洛杉矶",
-  "San Jose": "圣何塞",
-  "San Francisco": "旧金山",
-  Seattle: "西雅图",
-  Chicago: "芝加哥",
-  Dallas: "达拉斯",
-  Miami: "迈阿密",
+  "Taipei": "台北",
+  "Seoul": "首尔",
+  "Busan": "釜山",
+  "Frankfurt": "法兰克福",
+  "Berlin": "柏林",
+  "Munich": "慕尼黑",
+  "London": "伦敦",
+  "Manchester": "曼彻斯特",
+  "Paris": "巴黎",
+  "Amsterdam": "阿姆斯特丹",
   "New York": "纽约",
-  Ashburn: "阿什本",
-  Frankfurt: "法兰克福",
-  Berlin: "柏林",
-  London: "伦敦",
-  Paris: "巴黎",
-  Amsterdam: "阿姆斯特丹",
-  Sydney: "悉尼",
-  Melbourne: "墨尔本",
-  Bangkok: "曼谷",
+  "Los Angeles": "洛杉矶",
+  "San Francisco": "旧金山",
+  "Seattle": "西雅图",
+  "Chicago": "芝加哥",
+  "Dallas": "达拉斯",
+  "Miami": "迈阿密",
+  "Washington": "华盛顿",
+  "Sydney": "悉尼",
+  "Melbourne": "墨尔本",
+  "Toronto": "多伦多",
+  "Vancouver": "温哥华",
+  "Sao Paulo": "圣保罗",
+  "Zurich": "苏黎世",
+  "Stockholm": "斯德哥尔摩",
+  "Helsinki": "赫尔辛基",
+  "Oslo": "奥斯陆",
+  "Warsaw": "华沙",
+  "Dublin": "都柏林",
+  "Brussels": "布鲁塞尔",
+  "Vienna": "维也纳",
+  "Prague": "布拉格",
+  "Moscow": "莫斯科",
+  "Bangkok": "曼谷",
+  "Jakarta": "雅加达",
   "Kuala Lumpur": "吉隆坡",
-  Manila: "马尼拉",
-  Jakarta: "雅加达",
-  Mumbai: "孟买",
-  Delhi: "新德里",
-  Dubai: "迪拜",
-  Toronto: "多伦多",
-  Vancouver: "温哥华",
-  Sao Paulo: "圣保罗",
-  Milan: "米兰",
-  Madrid: "马德里",
-  Zurich: "苏黎世",
-  Stockholm: "斯德哥尔摩",
-  Helsinki: "赫尔辛基",
-  Oslo: "奥斯陆"
+  "Manila": "马尼拉",
+  "Ho Chi Minh City": "胡志明市",
+  "Hanoi": "河内",
+  "Dubai": "迪拜",
+  "Tel Aviv": "特拉维夫",
+  "Lisbon": "里斯本",
+  "Athens": "雅典",
+  "Bucharest": "布加勒斯特",
+  "Budapest": "布达佩斯",
+  "Copenhagen": "哥本哈根"
 };
 
-/*
- * Cloudflare CF-Ray 机房代码。
- * 只有明确映射的代码才用于城市显示。
- */
-const CF_COLOS = {
-  NRT: ["Tokyo", "JP"],
-  HND: ["Tokyo", "JP"],
-  KIX: ["Osaka", "JP"],
-  NGO: ["Nagoya", "JP"],
-  HKG: ["Hong Kong", "HK"],
-  SIN: ["Singapore", "SG"],
-  TPE: ["Taipei", "TW"],
-  ICN: ["Seoul", "KR"],
-  LAX: ["Los Angeles", "US"],
-  SJC: ["San Jose", "US"],
-  SFO: ["San Francisco", "US"],
-  SEA: ["Seattle", "US"],
-  ORD: ["Chicago", "US"],
-  DFW: ["Dallas", "US"],
-  MIA: ["Miami", "US"],
-  IAD: ["Ashburn", "US"],
-  JFK: ["New York", "US"],
-  FRA: ["Frankfurt", "DE"],
-  BER: ["Berlin", "DE"],
-  LHR: ["London", "GB"],
-  CDG: ["Paris", "FR"],
-  AMS: ["Amsterdam", "NL"],
-  SYD: ["Sydney", "AU"],
-  MEL: ["Melbourne", "AU"],
-  BKK: ["Bangkok", "TH"],
-  KUL: ["Kuala Lumpur", "MY"],
-  MNL: ["Manila", "PH"],
-  CGK: ["Jakarta", "ID"],
-  BOM: ["Mumbai", "IN"],
-  DEL: ["Delhi", "IN"],
-  DXB: ["Dubai", "AE"],
-  YYZ: ["Toronto", "CA"],
-  YVR: ["Vancouver", "CA"],
-  GRU: ["Sao Paulo", "BR"],
-  MXP: ["Milan", "IT"],
-  MAD: ["Madrid", "ES"],
-  ZRH: ["Zurich", "CH"],
-  ARN: ["Stockholm", "SE"],
-  HEL: ["Helsinki", "FI"],
-  OSL: ["Oslo", "NO"]
-};
+function getCountryChinese(country) {
+  if (!country) return "";
 
-function normalizeCountry(value) {
-  if (!value) return "";
+  const value = String(country).trim();
 
-  const raw = String(value).trim();
-  const upper = raw.toUpperCase();
+  if (COUNTRY_ZH[value]) {
+    return COUNTRY_ZH[value];
+  }
 
-  if (COUNTRY_NAMES[upper]) return upper;
+  const upper = value.toUpperCase();
 
-  const aliases = {
-    JAPAN: "JP",
-    SINGAPORE: "SG",
-    "HONG KONG": "HK",
-    TAIWAN: "TW",
-    "SOUTH KOREA": "KR",
-    KOREA: "KR",
-    "UNITED STATES": "US",
-    USA: "US",
-    "UNITED STATES OF AMERICA": "US",
-    GERMANY: "DE",
-    "UNITED KINGDOM": "GB",
-    UK: "GB",
-    FRANCE: "FR",
-    NETHERLANDS: "NL",
-    AUSTRALIA: "AU",
-    CANADA: "CA",
-    INDIA: "IN",
-    THAILAND: "TH",
-    MALAYSIA: "MY",
-    INDONESIA: "ID",
-    PHILIPPINES: "PH",
-    VIETNAM: "VN",
-    BRAZIL: "BR",
-    ITALY: "IT",
-    SPAIN: "ES",
-    SWITZERLAND: "CH",
-    SWEDEN: "SE",
-    FINLAND: "FI",
-    NORWAY: "NO",
-    "UNITED ARAB EMIRATES": "AE",
-    RUSSIA: "RU"
-  };
+  if (COUNTRY_ZH[upper]) {
+    return COUNTRY_ZH[upper];
+  }
 
-  return aliases[upper] || "";
+  return COUNTRY_NAME_ZH[value] || "";
 }
 
-function formatLocation(city, country) {
-  const code = normalizeCountry(country);
-
-  if (!code) return "位置未知";
-
-  const countryInfo = COUNTRY_NAMES[code];
-
-  if (!countryInfo) return "位置未知";
-
+function formatServerLocation(city, country) {
+  const countryText = String(country || "").trim();
   const cityText = String(city || "").trim();
 
-  if (cityText) {
-    const cityCN = CITY_NAMES[cityText];
+  if (!countryText) return "位置未知";
 
-    if (cityCN) {
-      return (
-        cityText + ", " + code +
-        "「" + countryInfo.zh + cityCN + "」"
-      );
-    }
+  const countryZh = getCountryChinese(countryText);
 
-    /*
-     * 未知城市名称不擅自翻译或猜测。
-     * 仍可显示服务端明确返回的英文城市名。
-     */
-    return (
-      cityText + ", " + code +
-      "「" + countryInfo.zh + "（" + cityText + "）」"
-    );
+  if (!countryZh) {
+    return countryText + "「国家中文名称未映射」";
   }
 
-  return countryInfo.en + "「" + countryInfo.zh + "」";
+  if (cityText) {
+    const cityZh = CITY_ZH[cityText];
+
+    if (cityZh) {
+      return cityText + ", " +
+        countryText +
+        "「" + countryZh + cityZh + "」";
+    }
+  }
+
+  return countryText + "「" + countryZh + "」";
 }
 
-function getHeader(headers, name) {
-  if (!headers) return "";
+/* =========================================================
+ * Cloudflare 接入机房识别
+ * ========================================================= */
+
+const CF_COLO = {
+  NRT: ["Tokyo", "JP", "日本东京"],
+  KIX: ["Osaka", "JP", "日本大阪"],
+  SIN: ["Singapore", "SG", "新加坡"],
+  HKG: ["Hong Kong", "HK", "中国香港"],
+  ICN: ["Seoul", "KR", "韩国首尔"],
+  GMP: ["Seoul", "KR", "韩国首尔"],
+  TPE: ["Taipei", "TW", "中国台湾台北"],
+  LHR: ["London", "GB", "英国伦敦"],
+  LGW: ["London", "GB", "英国伦敦"],
+  FRA: ["Frankfurt", "DE", "德国法兰克福"],
+  AMS: ["Amsterdam", "NL", "荷兰阿姆斯特丹"],
+  CDG: ["Paris", "FR", "法国巴黎"],
+  JFK: ["New York", "US", "美国纽约"],
+  EWR: ["New York", "US", "美国纽约"],
+  LAX: ["Los Angeles", "US", "美国洛杉矶"],
+  SJC: ["San Francisco", "US", "美国旧金山"],
+  SFO: ["San Francisco", "US", "美国旧金山"],
+  SEA: ["Seattle", "US", "美国西雅图"],
+  ORD: ["Chicago", "US", "美国芝加哥"],
+  DFW: ["Dallas", "US", "美国达拉斯"],
+  MIA: ["Miami", "US", "美国迈阿密"],
+  IAD: ["Washington", "US", "美国华盛顿"],
+  SYD: ["Sydney", "AU", "澳大利亚悉尼"],
+  MEL: ["Melbourne", "AU", "澳大利亚墨尔本"],
+  YYZ: ["Toronto", "CA", "加拿大多伦多"],
+  YVR: ["Vancouver", "CA", "加拿大温哥华"],
+  GRU: ["Sao Paulo", "BR", "巴西圣保罗"],
+  ZRH: ["Zurich", "CH", "瑞士苏黎世"],
+  ARN: ["Stockholm", "SE", "瑞典斯德哥尔摩"],
+  HEL: ["Helsinki", "FI", "芬兰赫尔辛基"],
+  OSL: ["Oslo", "NO", "挪威奥斯陆"],
+  WAW: ["Warsaw", "PL", "波兰华沙"],
+  DUB: ["Dublin", "IE", "爱尔兰都柏林"],
+  BRU: ["Brussels", "BE", "比利时布鲁塞尔"],
+  VIE: ["Vienna", "AT", "奥地利维也纳"],
+  PRG: ["Prague", "CZ", "捷克布拉格"],
+  MOW: ["Moscow", "RU", "俄罗斯莫斯科"],
+  BKK: ["Bangkok", "TH", "泰国曼谷"],
+  KUL: ["Kuala Lumpur", "MY", "马来西亚吉隆坡"],
+  MNL: ["Manila", "PH", "菲律宾马尼拉"],
+  DXB: ["Dubai", "AE", "阿联酋迪拜"]
+};
+
+function parseCloudflareRay(headers) {
+  if (!headers) return null;
 
   const key = Object.keys(headers).find(
-    item => item.toLowerCase() === name.toLowerCase()
+    name => name.toLowerCase() === "cf-ray"
   );
 
-  return key ? String(headers[key] || "") : "";
-}
+  if (!key) return null;
 
-function getCloudflareLocation(headers) {
-  const ray = getHeader(headers, "cf-ray");
+  const ray = String(headers[key] || "");
   const match = ray.match(/-([A-Z]{3})$/i);
 
-  if (!match) {
-    return {
-      location: "位置未知",
-      colo: "",
-      ray: ray
-    };
-  }
+  if (!match) return null;
 
   const colo = match[1].toUpperCase();
-  const city = CF_COLOS[colo];
+  const info = CF_COLO[colo];
 
-  if (!city) {
+  if (!info) {
     return {
-      location: "位置未知",
       colo: colo,
-      ray: ray
+      location: "Cloudflare 接入机房代码：" + colo
     };
   }
 
   return {
-    location: formatLocation(city[0], city[1]),
     colo: colo,
-    ray: ray
-  };
-}
-
-function getHttpServerInfo(headers) {
-  if (platform === "cloudflare") {
-    const cf = getCloudflareLocation(headers);
-
-    return {
-      location: cf.location,
-      machine: selected.host,
-      identifier: cf.colo
-        ? "Cloudflare 边缘机房：" + cf.colo
-        : (cf.ray ? "CF-Ray：" + cf.ray : "未提供")
-    };
-  }
-
-  const country = selected.country || "";
-  const countryInfo = COUNTRY_NAMES[country];
-
-  return {
-    location: countryInfo
-      ? formatLocation("", country)
-      : "位置未知",
-    machine: selected.host || "未知",
-    identifier: getHeader(headers, "server") || "未提供"
+    location: info[0] + ", " + info[1] + "「" + info[2] + "」"
   };
 }
 
 /* =========================================================
- * M-Lab NDT7 模块
+ * M-Lab NDT7
  * ========================================================= */
 
 function runMLab() {
@@ -439,7 +494,6 @@ function runMLab() {
     MESSAGE_SIZE: 16384,
     SUBPROTOCOL: "net.measurementlab.ndt.v7",
     MAX_BUFFERED: 512 * 1024,
-    SEND_INTERVAL: 1,
     FINAL_GRACE: 400,
 
     downloadURL: "",
@@ -455,6 +509,9 @@ function runMLab() {
     globalTimer: null,
     finished: false
   };
+
+  // 保留原调用接口，但不再记录或输出测速日志。
+  function log() {}
 
   function mFormatBytes(bytes) {
     bytes = Number(bytes) || 0;
@@ -493,15 +550,12 @@ function runMLab() {
       startTime: 0,
       endTime: 0,
       measureEndTime: 0,
-
       appBytes: null,
       appElapsed: 0,
       tcpBytes: null,
       tcpElapsed: 0,
-
       peakMbps: 0,
       secondBuckets: {},
-
       error: "",
       status: ""
     };
@@ -573,7 +627,9 @@ function runMLab() {
 
   function safeClose(ws) {
     try {
-      if (ws && ws.readyState < 2) ws.close();
+      if (ws && ws.readyState < 2) {
+        ws.close();
+      }
     } catch (e) {}
   }
 
@@ -626,6 +682,7 @@ function runMLab() {
       }
 
       result.messages++;
+
     } catch (e) {}
   }
 
@@ -646,24 +703,21 @@ function runMLab() {
       }
     };
 
-    if (nodeName) request.node = nodeName;
+    if (nodeName) {
+      request.node = nodeName;
+    }
 
     $httpClient.get(request, function (error, response, data) {
       if (M.finished) return;
 
-      if (
-        error ||
-        !response ||
-        (response.statusCode || response.status) !== 200
-      ) {
+      const status = response
+        ? (response.statusCode || response.status)
+        : 0;
+
+      if (error || !response || status !== 200) {
         mFinish(
           "M-Lab 服务器查询失败",
-          "HTTP 状态：" +
-          (
-            response
-              ? (response.statusCode || response.status)
-              : "无响应"
-          ) +
+          "HTTP 状态：" + (status || "无响应") +
           "\n错误：" + String(error || "未知")
         );
         return;
@@ -696,12 +750,12 @@ function runMLab() {
 
         const location = item.location || {};
 
-        M.serverLocation = formatLocation(
-          location.city || "",
-          location.country || ""
+        M.serverLocation = formatServerLocation(
+          location.city,
+          location.country
         );
 
-        M.serverMachine = item.machine || "未提供";
+        M.serverMachine = item.machine || "未提供机器名称";
 
         if (!M.downloadURL || !M.uploadURL) {
           mFinish(
@@ -744,13 +798,18 @@ function runMLab() {
       return failed ? "测试失败" : "测试完成";
     }
 
-    if (bytes >= getTargetBytes()) return "已达到目标";
-    if (failed) return "测试失败";
+    if (bytes >= getTargetBytes()) {
+      return "已达到目标";
+    }
+
+    if (failed) {
+      return "测试失败";
+    }
 
     return "服务器提前结束（未达到目标）";
   }
 
-  /* -------------------- 下载测速 -------------------- */
+  /* 下载 */
 
   function runDownload(onComplete) {
     const result = mCreateResult();
@@ -776,20 +835,12 @@ function runMLab() {
       result.measureEndTime = result.endTime;
       result.error = reason || "";
 
-      const duration = Math.max(
-        1,
+      result.averageMbps = mSpeed(
+        result.bytes,
         result.endTime - result.startTime
       );
 
-      result.averageMbps = mSpeed(
-        result.bytes,
-        duration
-      );
-
-      result.peakMbps = Math.max(
-        calculatePeak(result),
-        result.averageMbps
-      );
+      result.peakMbps = calculatePeak(result);
 
       result.status = getTargetStatus(
         result.bytes,
@@ -838,6 +889,7 @@ function runMLab() {
           ) {
             completeDownload("达到目标数据量", false);
           }
+
         } else if (typeof event.data === "string") {
           parseServerMessage(event.data, result);
         }
@@ -856,7 +908,7 @@ function runMLab() {
     }
   }
 
-  /* -------------------- 上传测速 -------------------- */
+  /* 上传 */
 
   function runUpload(onComplete) {
     const result = mCreateResult();
@@ -900,10 +952,10 @@ function runMLab() {
       }
 
       result.endTime = Date.now();
+      result.error = reason || "";
+
       result.measureEndTime =
         result.measureEndTime || result.endTime;
-
-      result.error = reason || "";
 
       result.peakMbps = calculatePeak(result);
 
@@ -934,19 +986,14 @@ function runMLab() {
         result.serverElapsed * 1000
       );
 
-      const actualDuration = Math.max(
+      const actualUploadDuration = Math.max(
         1,
         result.measureEndTime - result.startTime
       );
 
       result.clientAverageMbps = mSpeed(
         result.bytes,
-        actualDuration
-      );
-
-      result.peakMbps = Math.max(
-        result.peakMbps,
-        result.clientAverageMbps
+        actualUploadDuration
       );
 
       result.sendCalls = sendCalls;
@@ -965,6 +1012,7 @@ function runMLab() {
       if (stopping || completed || M.finished) return;
 
       stopping = true;
+
       result.measureEndTime = Date.now();
 
       if (sendTimer) {
@@ -990,12 +1038,11 @@ function runMLab() {
         return;
       }
 
-      if (
-        !isSizeMode() &&
-        Date.now() - result.startTime >= M.TEST_DURATION
-      ) {
-        stopSending("达到测试时长", false);
-        return;
+      if (!isSizeMode()) {
+        if (Date.now() - result.startTime >= M.TEST_DURATION) {
+          stopSending("达到测试时长", false);
+          return;
+        }
       }
 
       if (isSizeMode() && result.bytes >= targetBytes) {
@@ -1046,10 +1093,7 @@ function runMLab() {
         return;
       }
 
-      sendTimer = setTimeout(
-        sendNext,
-        M.SEND_INTERVAL
-      );
+      sendTimer = setTimeout(sendNext, 1);
     }
 
     try {
@@ -1097,7 +1141,7 @@ function runMLab() {
     }
   }
 
-  /* -------------------- M-Lab 结果 -------------------- */
+  /* M-Lab 结果 */
 
   function getDownloadText() {
     const d = M.downloadResult;
@@ -1161,6 +1205,7 @@ function runMLab() {
         ? "\n目标数据量：" + mb + " MB"
         : "\n目标时长：" + seconds + " 秒") +
       "\n并发线程：单 WebSocket 连接" +
+      "\n上传缓冲区上限：" + (M.MAX_BUFFERED / 1024) + " KB" +
       "\n------------------------------"
     );
   }
@@ -1171,12 +1216,13 @@ function runMLab() {
       "\n1. 上传主平均速度和峰值均采用客户端提交数据统计。" +
       "\n2. 服务端 AppInfo.NumBytes 优先用于服务端参考速度。" +
       "\n3. AppInfo 不存在时，使用 TCPInfo.BytesReceived。" +
-      "\n4. BytesAcked 不用于计算上传速度。" +
+      "\n4. BytesAcked 是服务端发送方向，不用于计算上传。" +
       "\n5. 客户端 send() 提交量不等同于服务端确认接收量。" +
-      "\n6. 固定时长模式按照设定秒数停止。" +
-      "\n7. 固定数据量模式由客户端传输量控制停止。" +
-      "\n8. 服务端提前关闭且未达到目标时，会明确标记。" +
-      "\n9. 速度单位采用十进制：1 MB/s = 8 Mbps。"
+      "\n6. TCP 层统计包含 WebSocket、TLS、TCP/IP 等开销。" +
+      "\n7. 固定时长模式按照设定秒数停止提交数据。" +
+      "\n8. 固定数据量模式由客户端发送量控制停止。" +
+      "\n9. 服务端提前关闭且未达到目标时，会明确标记。" +
+      "\n10. 速度单位采用十进制：1 MB/s = 8 Mbps。"
     );
   }
 
@@ -1219,7 +1265,7 @@ function runMLab() {
     mFinish(
       "M-Lab 测速超时",
       "测试超过安全时间限制，未能完成目标数据量。" +
-      "\n请检查网络、WebSocket 连接及服务端状态。"
+      "\n请检查网络、WebSocket 连接及服务端是否提前关闭。"
     );
   }, globalTimeout);
 
@@ -1236,7 +1282,9 @@ function getRequestOptions(url, method, body) {
     timeout: 15000
   };
 
-  if (nodeName) request.node = nodeName;
+  if (nodeName) {
+    request.node = nodeName;
+  }
 
   if (method === "POST") {
     request.headers = {
@@ -1249,6 +1297,9 @@ function getRequestOptions(url, method, body) {
 
   return request;
 }
+
+let detectedServerLocation = "";
+let detectedServerMachine = "";
 
 function httpRequest(url, method, body) {
   return new Promise((resolve, reject) => {
@@ -1290,6 +1341,17 @@ function httpRequest(url, method, body) {
         received = responseBody.length;
       }
 
+      if (platform === "cloudflare") {
+        const cf = parseCloudflareRay(headers);
+
+        if (cf) {
+          detectedServerLocation = cf.location;
+          detectedServerMachine =
+            "Cloudflare Edge（边缘接入节点，机房代码 " +
+            cf.colo + "）";
+        }
+      }
+
       resolve({
         elapsed: elapsed,
         received: received,
@@ -1308,10 +1370,14 @@ function httpRequest(url, method, body) {
 }
 
 async function measurePing() {
-  return await httpRequest(
+  const start = Date.now();
+
+  await httpRequest(
     selected.pingUrl(),
     "GET"
   );
+
+  return Date.now() - start;
 }
 
 function createPayload(bytes) {
@@ -1319,8 +1385,8 @@ function createPayload(bytes) {
 }
 
 /*
- * 将每个并发请求的数据量按请求持续时间分配到秒窗口。
- * 同一窗口内的并发请求会合并统计。
+ * 将一次请求的数据量按请求持续时间分配到对应的秒窗口。
+ * 多线程请求会累加到相同窗口。
  */
 function updateResult(result, bytes, elapsed, response) {
   if (bytes <= 0 || elapsed <= 0 || !response) return;
@@ -1366,8 +1432,7 @@ function updateResult(result, bytes, elapsed, response) {
       result.windowBuckets[i] = 0;
     }
 
-    result.windowBuckets[i] +=
-      bytes * overlap / duration;
+    result.windowBuckets[i] += bytes * overlap / duration;
   }
 }
 
@@ -1379,6 +1444,7 @@ function calculateHttpPeak(result) {
 
   Object.keys(result.windowBuckets || {}).forEach(key => {
     const index = Number(key);
+
     const bucketStart = start + index * 1000;
     const bucketEnd = bucketStart + 1000;
 
@@ -1396,14 +1462,7 @@ function calculateHttpPeak(result) {
     peak = Math.max(peak, speed);
   });
 
-  const average = result.totalBytes /
-    Math.max((end - start) / 1000, 0.001);
-
-  /*
-   * 避免并发请求间隔或首尾窗口造成峰值低于平均值。
-   * 当估算窗口值低于整体平均值时，以平均值作为保守下限。
-   */
-  return Math.max(peak, average);
+  return peak;
 }
 
 function createHttpResult() {
@@ -1415,11 +1474,12 @@ function createHttpResult() {
     elapsed: 0,
     startTime: 0,
     endTime: 0,
-    windowBuckets: {}
+    windowBuckets: {},
+    status: ""
   };
 }
 
-/* -------------------- 固定时长测试 -------------------- */
+/* 固定时长 */
 
 async function runTimedTest(type) {
   const result = createHttpResult();
@@ -1483,23 +1543,27 @@ async function runTimedTest(type) {
   );
 
   result.peak = calculateHttpPeak(result);
+  result.status = "测试完成";
 
   return result;
 }
 
-/* -------------------- 固定数据量测试 -------------------- */
+/* 固定数据量 */
 
 async function runFixedTest(type) {
   const result = createHttpResult();
 
   const targetBytes = mb * 1024 * 1024;
   let remaining = targetBytes;
+  let totalFailures = 0;
+
+  const MAX_FAILURES = 20;
 
   const start = Date.now();
   result.startTime = start;
 
   async function worker() {
-    while (remaining > 0) {
+    while (remaining > 0 && totalFailures < MAX_FAILURES) {
       const amount = Math.min(
         type === "download" ? CHUNK : UPLOAD_CHUNK,
         remaining
@@ -1507,6 +1571,7 @@ async function runFixedTest(type) {
 
       if (amount <= 0) return;
 
+      // 预留数据量，失败时恢复。
       remaining -= amount;
 
       try {
@@ -1518,12 +1583,18 @@ async function runFixedTest(type) {
             "GET"
           );
 
+          const received = response.received || amount;
+
           updateResult(
             result,
-            response.received || amount,
+            received,
             response.elapsed,
             response
           );
+
+          if (received < amount) {
+            remaining += amount - received;
+          }
 
         } else {
           const payload = createPayload(amount);
@@ -1544,6 +1615,12 @@ async function runFixedTest(type) {
 
       } catch (e) {
         result.failed++;
+        totalFailures++;
+        remaining += amount;
+
+        if (totalFailures < MAX_FAILURES) {
+          await sleep(300);
+        }
       }
     }
   }
@@ -1560,6 +1637,10 @@ async function runFixedTest(type) {
   );
 
   result.peak = calculateHttpPeak(result);
+
+  result.status = result.totalBytes >= targetBytes
+    ? "已达到目标"
+    : "未达到目标（失败重试次数已达上限或请求未完成）";
 
   return result;
 }
@@ -1582,7 +1663,10 @@ function resultText(label, result) {
     `${label}累计数据：${formatBytes(result.totalBytes)}\n` +
     `${label}测试耗时：${result.elapsed.toFixed(2)} 秒\n` +
     `${label}成功请求：${result.completed}\n` +
-    `${label}失败请求：${result.failed}\n`
+    `${label}失败请求：${result.failed}\n` +
+    (mode === "size"
+      ? `${label}数据量状态：${result.status}\n`
+      : "")
   );
 }
 
@@ -1600,7 +1684,10 @@ function resultText(label, result) {
     return;
   }
 
-  if (mode !== "time" && mode !== "size") {
+  if (
+    mode !== "time" &&
+    mode !== "size"
+  ) {
     finish("测速失败", "不支持的测速模式。");
     return;
   }
@@ -1631,10 +1718,10 @@ function resultText(label, result) {
     return;
   }
 
-  let pingResult = null;
+  let pingText = "失败";
 
   try {
-    pingResult = await measurePing();
+    pingText = (await measurePing()) + " ms";
   } catch (e) {}
 
   let downloadResult = null;
@@ -1654,36 +1741,49 @@ function resultText(label, result) {
     uploadResult = await runDirection("upload");
   }
 
-  const serverInfo = getHttpServerInfo(
-    pingResult ? pingResult.headers : null
-  );
+  let serverLocation = selected.location || "位置未知";
+  let serverMachine = selected.machine || "未知";
 
-  const pingText = pingResult
-    ? pingResult.elapsed + " ms"
-    : "失败";
+  if (platform === "cloudflare") {
+    if (detectedServerLocation) {
+      serverLocation = detectedServerLocation;
+    } else {
+      serverLocation = "未能从 CF-Ray 确认接入机房";
+    }
+
+    serverMachine = detectedServerMachine ||
+      "Cloudflare 全球边缘网络（具体机房未知）";
+  }
 
   let output =
     `测速平台：${selected.name}\n` +
-    `服务器位置：${serverInfo.location}\n` +
-    `服务器机器：${serverInfo.machine}\n` +
-    `服务器标识：${serverInfo.identifier}\n` +
+    `服务器位置：${serverLocation}\n` +
+    `服务器机器：${serverMachine}\n` +
     `测速模式：${mode === "size" ? "固定数据量" : "固定时长"}\n` +
     `测速方向：${
       direction === "both"
-        ? "双向"
+        ? "双向（先下载后上传）"
         : direction === "upload"
           ? "上传"
           : "下载"
     }\n` +
     `并发线程：${threads === 1 ? "单线程" : threads + " 线程"}\n` +
     `HTTP 延迟：${pingText}\n` +
-    `当前入口节点：${nodeName || "当前策略"}\n` +
+    `节点：${nodeName || "当前策略"}\n` +
     `------------------------------\n`;
 
   if (mode === "time") {
     output += `目标时长：${seconds} 秒\n`;
   } else {
     output += `目标数据量：${mb} MB\n`;
+  }
+
+  if (platform === "cloudflare") {
+    output +=
+      "位置说明：Cloudflare 接入边缘机房，不代表源站物理位置。\n";
+  } else {
+    output +=
+      "位置说明：显示的是配置服务器区域，未必代表实时物理机房。\n";
   }
 
   output += `------------------------------\n`;
@@ -1698,12 +1798,7 @@ function resultText(label, result) {
     output += `------------------------------\n`;
   }
 
-  output +=
-    "统计说明：平均速度按总传输量和实际耗时计算；" +
-    "峰值按并发请求合并后的1秒窗口估算。" +
-    "\n服务器位置以测速接口实际返回的信息为准；" +
-    "无法确认城市时仅显示国家或地区。" +
-    "\n测试时间：" + new Date().toLocaleString();
+  output += `测试时间：${new Date().toLocaleString()}`;
 
   finish("节点测速 Pro", output);
 
