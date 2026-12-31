@@ -1,6 +1,6 @@
 #!name = 节点测速
 #!desc = 测试当前节点下载速度、网络延迟及测试耗时，多模式下载、上传、双向测速，支持峰值统计及 M-Lab NDT7
-#!author = Qutamd
+#!author = 中国万岁
 #!icon = https://cdn.jsdelivr.net/gh/Qutamd/Loon@main/icon/speedtest(2).png
 #!tag = 节点测速,网络工具
 #!loon_version = 3.5.1(983)
