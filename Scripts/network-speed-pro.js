@@ -1,4 +1,3 @@
-
 /*
  * Loon 节点测速 Pro
  * 作者：Qutamd
@@ -12,6 +11,11 @@
  *
  * 速度单位：MB/s 在前，Mbps 在后。
  * 换算采用十进制：1 MB/s = 8 Mbps。
+ *
+ * 上传统计：
+ * HTTP：所有并发请求合并统计窗口峰值。
+ * M-Lab：客户端提交数据量统计平均速度及窗口峰值。
+ * M-Lab 服务端速度单独作为参考值显示。
  */
 
 const CONFIG = {
@@ -90,8 +94,19 @@ const platform = platformAliases[rawPlatform] || rawPlatform;
 const mode = String(args.mode || "time");
 const direction = String(args.direction || "download");
 
+/*
+ * 兼容：
+ * 15
+ * "15"
+ * "15秒"
+ * "4 MB"
+ * "100 MB"
+ */
 function clamp(value, fallback, allowed) {
-  const n = Number(value);
+  const n = typeof value === "number"
+    ? value
+    : parseFloat(String(value == null ? "" : value).trim());
+
   return allowed.includes(n) ? n : fallback;
 }
 
@@ -163,7 +178,6 @@ function runMLab() {
     MESSAGE_SIZE: 16384,
     SUBPROTOCOL: "net.measurementlab.ndt.v7",
 
-    // 默认缓冲区调整为 512 KB。
     MAX_BUFFERED: 512 * 1024,
 
     SEND_INTERVAL: 1,
@@ -252,6 +266,7 @@ function runMLab() {
 
       startTime: 0,
       endTime: 0,
+      measureEndTime: 0,
 
       appBytes: null,
       appElapsed: 0,
@@ -267,6 +282,9 @@ function runMLab() {
     };
   }
 
+  /*
+   * 按客户端实际提交数据的时间记录窗口。
+   */
   function recordSecond(result, bytes) {
     const second = Math.floor(
       (Date.now() - result.startTime) / 1000
@@ -279,16 +297,43 @@ function runMLab() {
     result.secondBuckets[second] += bytes;
   }
 
+  /*
+   * 计算每个窗口的真实覆盖时长。
+   * 首尾不足 1 秒的窗口不再强行按完整 1 秒计算。
+   */
   function calculatePeak(result) {
     let peak = 0;
 
+    const endTime = result.measureEndTime ||
+      result.endTime ||
+      Date.now();
+
     Object.keys(result.secondBuckets).forEach(function (key) {
-      if (result.secondBuckets[key] > peak) {
-        peak = result.secondBuckets[key];
-      }
+      const second = Number(key);
+
+      const bucketStart =
+        result.startTime + second * 1000;
+
+      const bucketEnd = bucketStart + 1000;
+
+      const actualDuration = Math.max(
+        0,
+        Math.min(endTime, bucketEnd) -
+        Math.max(result.startTime, bucketStart)
+      );
+
+      if (actualDuration <= 0) return;
+
+      const bytes = result.secondBuckets[key];
+
+      const speed = bytes /
+        (actualDuration / 1000) *
+        8 / 1000000;
+
+      peak = Math.max(peak, speed);
     });
 
-    return peak * 8 / 1000000;
+    return peak;
   }
 
   function getByteLength(data) {
@@ -352,7 +397,8 @@ function runMLab() {
 
         if (typeof json.AppInfo.ElapsedTime === "number") {
           // NDT7 AppInfo.ElapsedTime 单位为微秒。
-          result.appElapsed = json.AppInfo.ElapsedTime / 1000000;
+          result.appElapsed =
+            json.AppInfo.ElapsedTime / 1000000;
         }
       }
 
@@ -365,7 +411,8 @@ function runMLab() {
 
         if (typeof tcp.ElapsedTime === "number") {
           // TCPInfo.ElapsedTime 单位为微秒。
-          result.tcpElapsed = tcp.ElapsedTime / 1000000;
+          result.tcpElapsed =
+            tcp.ElapsedTime / 1000000;
         }
       }
 
@@ -549,6 +596,7 @@ function runMLab() {
       }
 
       result.endTime = Date.now();
+      result.measureEndTime = result.endTime;
       result.error = reason || "";
 
       result.averageMbps = mSpeed(
@@ -598,7 +646,6 @@ function runMLab() {
           targetBytes: isSizeMode() ? targetBytes : null
         });
 
-        // 固定时长模式才启用计时器。
         if (!isSizeMode()) {
           durationTimer = setTimeout(function () {
             completeDownload("达到测试时长", false);
@@ -697,6 +744,10 @@ function runMLab() {
       result.endTime = Date.now();
       result.error = reason || "";
 
+      // 峰值和客户端平均速度使用相同测试区间。
+      result.measureEndTime =
+        result.measureEndTime || result.endTime;
+
       result.peakMbps = calculatePeak(result);
 
       /*
@@ -731,9 +782,14 @@ function runMLab() {
         result.serverElapsed * 1000
       );
 
+      const actualUploadDuration = Math.max(
+        1,
+        result.measureEndTime - result.startTime
+      );
+
       result.clientAverageMbps = mSpeed(
         result.bytes,
-        result.endTime - result.startTime
+        actualUploadDuration
       );
 
       result.sendCalls = sendCalls;
@@ -754,6 +810,9 @@ function runMLab() {
         serverSource: result.serverSource,
         tcpBytes: result.tcpBytes,
         appBytes: result.appBytes,
+        clientAverageMbps: result.clientAverageMbps,
+        peakMbps: result.peakMbps,
+        measureDuration: actualUploadDuration,
         pauseCount: pauseCount,
         maxBuffered: M.MAX_BUFFERED,
         targetBytes: isSizeMode() ? targetBytes : null,
@@ -770,6 +829,9 @@ function runMLab() {
       if (stopping || completed || M.finished) return;
 
       stopping = true;
+
+      // 记录停止提交数据的时刻，不把最终统计等待时间算入速度。
+      result.measureEndTime = Date.now();
 
       if (sendTimer) {
         clearTimeout(sendTimer);
@@ -799,7 +861,6 @@ function runMLab() {
         return;
       }
 
-      // 固定时长模式才检查时间。
       if (!isSizeMode()) {
         const elapsed = Date.now() - result.startTime;
 
@@ -809,7 +870,6 @@ function runMLab() {
         }
       }
 
-      // 固定数据量模式按目标数据量停止。
       if (
         isSizeMode() &&
         result.bytes >= targetBytes
@@ -858,6 +918,8 @@ function runMLab() {
         }
 
         sendCalls++;
+
+        // 统计客户端提交给 WebSocket 的数据量。
         result.bytes += sendLength;
 
         recordSecond(result, sendLength);
@@ -1001,20 +1063,20 @@ function runMLab() {
 
     return (
       "【上传测速】" +
-      "\n服务端统计速度：" + mFormatSpeed(u.serverAverageMbps) +
-      "\n客户端发送速度：" + mFormatSpeed(u.clientAverageMbps) +
+      "\n上传平均速度：" + mFormatSpeed(u.clientAverageMbps) +
+      "\n上传最高峰值：" + mFormatSpeed(u.peakMbps) +
+      "\n服务端平均速度（参考）：" + mFormatSpeed(u.serverAverageMbps) +
       "\n客户端发送数据：" + mFormatBytes(u.bytes) +
       "\n服务端统计数据：" + mFormatBytes(u.serverBytes) +
       "\n服务端统计耗时：" +
       u.serverElapsed.toFixed(3) +
       " 秒" +
       "\n上传统计来源：" + u.serverSource +
-      "\n1秒窗口峰值：" + mFormatSpeed(u.peakMbps) +
-      "\n峰值口径：客户端发送窗口峰值（非服务端确认峰值）" +
+      "\n峰值口径：客户端提交数据的1秒窗口峰值" +
       "\n发送次数：" + u.sendCalls +
       "\n服务端消息数量：" + u.messages +
       "\n测试耗时：" +
-      ((u.endTime - u.startTime) / 1000).toFixed(2) +
+      ((u.measureEndTime - u.startTime) / 1000).toFixed(2) +
       " 秒" +
       (isSizeMode()
         ? "\n目标数据量：" + mb + " MB" +
@@ -1043,15 +1105,16 @@ function runMLab() {
   function getStatisticsText() {
     return (
       "\n\n【统计说明】" +
-      "\n1. 上传主速度优先采用服务端 AppInfo.NumBytes。" +
-      "\n2. AppInfo 不存在时，使用 TCPInfo.BytesReceived。" +
-      "\n3. BytesAcked 是服务端发送方向，不用于计算上传。" +
-      "\n4. 客户端发送速度仅代表 send() 提交的数据量。" +
-      "\n5. TCP 层统计包含 WebSocket、TLS、TCP/IP 等开销。" +
-      "\n6. 固定时长模式按照设定秒数停止。" +
-      "\n7. 固定数据量模式由客户端收发数据量控制停止。" +
-      "\n8. 服务端提前关闭且未达到目标时，会明确标记。" +
-      "\n9. 速度单位采用十进制：1 MB/s = 8 Mbps。"
+      "\n1. 上传主平均速度和峰值均采用客户端提交数据统计。" +
+      "\n2. 服务端 AppInfo.NumBytes 优先用于服务端参考速度。" +
+      "\n3. AppInfo 不存在时，使用 TCPInfo.BytesReceived。" +
+      "\n4. BytesAcked 是服务端发送方向，不用于计算上传。" +
+      "\n5. 客户端 send() 提交量不等同于服务端确认接收量。" +
+      "\n6. TCP 层统计包含 WebSocket、TLS、TCP/IP 等开销。" +
+      "\n7. 固定时长模式按照设定秒数停止。" +
+      "\n8. 固定数据量模式由客户端发送量控制停止。" +
+      "\n9. 服务端提前关闭且未达到目标时，会明确标记。" +
+      "\n10. 速度单位采用十进制：1 MB/s = 8 Mbps。"
     );
   }
 
@@ -1086,8 +1149,7 @@ function runMLab() {
 
   /*
    * 双向测速是下载、上传顺序执行。
-   * 全局保护时间按方向和设置时长计算，避免 30 秒双向
-   * 测试被原来的 35 秒全局计时器提前终止。
+   * 根据方向和测试时长设置全局保护时间。
    */
   const globalTimeout = isSizeMode()
     ? 30 * 60 * 1000
@@ -1125,7 +1187,7 @@ function runMLab() {
 }
 
 /* =========================================================
- * 原有 HTTP 测速模块
+ * HTTP 测速模块
  * ========================================================= */
 
 function getRequestOptions(url, method, body) {
@@ -1156,7 +1218,8 @@ function httpRequest(url, method, body) {
     const start = Date.now();
 
     const callback = (error, response, responseBody) => {
-      const elapsed = Math.max(Date.now() - start, 1);
+      const end = Date.now();
+      const elapsed = Math.max(end - start, 1);
 
       if (error) {
         reject(error);
@@ -1191,7 +1254,9 @@ function httpRequest(url, method, body) {
 
       resolve({
         elapsed: elapsed,
-        received: received
+        received: received,
+        startTime: start,
+        endTime: end
       });
     };
 
@@ -1218,28 +1283,123 @@ function createPayload(bytes) {
   return "A".repeat(bytes);
 }
 
-function updateResult(result, bytes, elapsed) {
-  if (bytes <= 0 || elapsed <= 0) return;
+/*
+ * 将一次请求的数据量按请求持续时间分配到对应的秒窗口。
+ * 多线程请求会累加到相同窗口。
+ *
+ * 注意：这是基于请求耗时的窗口估算，不是网卡硬件级采样。
+ */
+function updateResult(result, bytes, elapsed, response) {
+  if (bytes <= 0 || elapsed <= 0 || !response) return;
 
   result.totalBytes += bytes;
+  result.completed++;
 
-  result.peak = Math.max(
-    result.peak,
-    bytes / (elapsed / 1000)
+  if (!result.windowBuckets) {
+    result.windowBuckets = {};
+  }
+
+  const testStart = result.startTime;
+
+  const requestStart = Math.max(
+    response.startTime,
+    testStart
   );
 
-  result.completed++;
+  const requestEnd = response.endTime;
+
+  const duration = requestEnd - requestStart;
+
+  if (duration <= 0) return;
+
+  const first = Math.max(
+    0,
+    Math.floor((requestStart - testStart) / 1000)
+  );
+
+  const last = Math.max(
+    first,
+    Math.floor((requestEnd - testStart) / 1000)
+  );
+
+  for (let i = first; i <= last; i++) {
+    const bucketStart = testStart + i * 1000;
+    const bucketEnd = bucketStart + 1000;
+
+    const overlap = Math.max(
+      0,
+      Math.min(requestEnd, bucketEnd) -
+      Math.max(requestStart, bucketStart)
+    );
+
+    if (overlap <= 0) continue;
+
+    if (!result.windowBuckets[i]) {
+      result.windowBuckets[i] = 0;
+    }
+
+    result.windowBuckets[i] +=
+      bytes * overlap / duration;
+  }
 }
 
-async function runTimedTest(type) {
-  const result = {
+/*
+ * 按每个窗口实际覆盖的时间计算峰值。
+ * 多线程的数据已经在 updateResult 中合并。
+ */
+function calculateHttpPeak(result) {
+  let peak = 0;
+
+  const start = result.startTime;
+  const end = result.endTime;
+
+  Object.keys(result.windowBuckets || {}).forEach(key => {
+    const index = Number(key);
+
+    const bucketStart = start + index * 1000;
+    const bucketEnd = bucketStart + 1000;
+
+    const actualDuration = Math.max(
+      0,
+      Math.min(end, bucketEnd) -
+      Math.max(start, bucketStart)
+    );
+
+    if (actualDuration <= 0) return;
+
+    const bytes = result.windowBuckets[key];
+
+    const speed = bytes /
+      (actualDuration / 1000);
+
+    peak = Math.max(peak, speed);
+  });
+
+  return peak;
+}
+
+function createHttpResult() {
+  return {
     totalBytes: 0,
     peak: 0,
     completed: 0,
-    failed: 0
+    failed: 0,
+    elapsed: 0,
+    startTime: 0,
+    endTime: 0,
+    windowBuckets: {}
   };
+}
+
+/* -------------------- 固定时长测试 -------------------- */
+
+async function runTimedTest(type) {
+  const result = createHttpResult();
 
   const start = Date.now();
+
+  result.startTime = start;
+
   const deadline = start + seconds * 1000;
 
   async function worker() {
@@ -1256,7 +1416,8 @@ async function runTimedTest(type) {
           updateResult(
             result,
             response.received || CHUNK,
-            response.elapsed
+            response.elapsed,
+            response
           );
 
         } else {
@@ -1271,7 +1432,8 @@ async function runTimedTest(type) {
           updateResult(
             result,
             UPLOAD_CHUNK,
-            response.elapsed
+            response.elapsed,
+            response
           );
         }
 
@@ -1289,23 +1451,29 @@ async function runTimedTest(type) {
     )
   );
 
-  result.elapsed = (Date.now() - start) / 1000;
+  result.endTime = Date.now();
+
+  result.elapsed = Math.max(
+    (result.endTime - start) / 1000,
+    0.001
+  );
+
+  result.peak = calculateHttpPeak(result);
 
   return result;
 }
 
+/* -------------------- 固定数据量测试 -------------------- */
+
 async function runFixedTest(type) {
-  const result = {
-    totalBytes: 0,
-    peak: 0,
-    completed: 0,
-    failed: 0
-  };
+  const result = createHttpResult();
 
   const targetBytes = mb * 1024 * 1024;
   let remaining = targetBytes;
 
   const start = Date.now();
+
+  result.startTime = start;
 
   async function worker() {
     while (remaining > 0) {
@@ -1330,7 +1498,8 @@ async function runFixedTest(type) {
           updateResult(
             result,
             response.received || amount,
-            response.elapsed
+            response.elapsed,
+            response
           );
 
         } else {
@@ -1345,7 +1514,8 @@ async function runFixedTest(type) {
           updateResult(
             result,
             amount,
-            response.elapsed
+            response.elapsed,
+            response
           );
         }
 
@@ -1362,7 +1532,14 @@ async function runFixedTest(type) {
     )
   );
 
-  result.elapsed = (Date.now() - start) / 1000;
+  result.endTime = Date.now();
+
+  result.elapsed = Math.max(
+    (result.endTime - start) / 1000,
+    0.001
+  );
+
+  result.peak = calculateHttpPeak(result);
 
   return result;
 }
