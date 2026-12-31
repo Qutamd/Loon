@@ -1,0 +1,11 @@
+#!name=M-Lab NDT7 上传诊断
+#!desc=M-Lab NDT7 双向测速及 WebSocket 上传诊断日志
+#!author=Qutamd
+#!icon=https://www.measurementlab.net/static/img/logo.svg
+#!category=Network
+
+[Script]
+M-Lab NDT7 上传诊断 = type=generic,timeout=60,script-path=https://raw.githubusercontent.com/Qutamd/Loon/main/Scripts/MLab-NDT7-Debug.js, argument=
+
+[MITM]
+hostname = locate.measurementlab.net
