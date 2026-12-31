@@ -1,8 +1,8 @@
 
-#!name = 节点测速 Pro
+#!name = 节点测速Pro
 #!desc = 多模式下载、上传、双向测速，支持峰值统计及 M-Lab NDT7
 #!author = Qutamd
-#!icon = speedometer.system
+#!icon = https://raw.githubusercontent.com/Qutamd/Loon/main/icon/speedtest%282%29.png
 #!tag = 节点测速,网络工具
 #!loon_version = 3.5.1(983)
 
@@ -15,4 +15,4 @@ mb = select,4,10,20,50,100,type=number,tag=下载量,desc=固定数据量模式�
 threads = select,1,2,4,8,type=number,tag=并发线程,desc=默认单线程
 
 [Script]
-generic then script("https://raw.githubusercontent.com/Qutamd/Loon/main/Scripts/network-speed-pro.js", {${platform}, ${mode}, ${direction}, ${seconds}, ${mb}, ${threads}}) with tag="节点测速 Pro", img_url="https://raw.githubusercontent.com/Qutamd/Loon/main/icon/speedtest%282%29.png", timeout=180
+generic then script("https://raw.githubusercontent.com/Qutamd/Loon/main/Scripts/network-speed-pro.js", {${platform}, ${mode}, ${direction}, ${seconds}, ${mb}, ${threads}}) with tag="节点测速Pro", img_url="speedometer.system", timeout=180
