@@ -3,7 +3,6 @@
 #!desc = 多模式下载、上传、双向测速，支持峰值统计及 M-Lab NDT7
 #!author = Qutamd
 #!icon = speedometer.system
-#!homepage = https://github.com/Qutamd/Loon
 #!tag = 节点测速,网络工具
 #!loon_version = 3.5.1(983)
 
