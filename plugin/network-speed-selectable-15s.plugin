@@ -1,3 +1,4 @@
+
 #!name = 节点测速
 #!desc = 测试当前节点下载速度、网络延迟及测试耗时
 #!author = Qutamd
@@ -6,10 +7,9 @@
 #!tag = 节点测速,网络工具
 
 [Argument]
-platform = select,"cloudflare","librespeed-sg","librespeed-jp","librespeed-eu","librespeed-us",tag=测速平台,desc=选择测速服务器
+platform = select,"Cloudflare","LibreSpeed（新加坡）","LibreSpeed（日本）","LibreSpeed（欧洲）","LibreSpeed（美国）",type=string,tag=测速平台,desc=选择测速服务器
 seconds = select,15,5,10,20,30,type=number,tag=测试时长,desc=选择测速持续时间
 threads = select,4,1,2,4,8,type=number,tag=并发线程,desc=选择测速线程数
 
 [Script]
 generic then script("https://raw.githubusercontent.com/Qutamd/Loon/main/Scripts/network-speed-selectable-15s.js", {${platform}, ${seconds}, ${threads}}) with tag="节点网速测试", img_url="speedometer.system", timeout=60
-
