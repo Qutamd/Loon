@@ -1,5 +1,6 @@
+
 #!name = 节点测速 Pro
-#!desc = 多模式下载、上传、双向测速，支持峰值统计
+#!desc = 多模式下载、上传、双向测速，支持峰值统计及 M-Lab NDT7
 #!author = Qutamd
 #!icon = speedometer.system
 #!homepage = https://github.com/Qutamd/Loon
@@ -7,11 +8,11 @@
 #!loon_version = 3.5.1(983)
 
 [Argument]
-platform = select,"cloudflare","librespeed-sg","librespeed-jp","librespeed-eu","librespeed-us",type=string,tag=测速平台,desc=选择测速服务器
+platform = select,"cloudflare","mlab","librespeed-sg","librespeed-jp","librespeed-eu","librespeed-us",type=string,tag=测速平台,desc=选择测速服务器
 mode = select,"time","size",type=string,tag=测速模式,desc=time固定时长 size固定下载量
 direction = select,"download","upload","both",type=string,tag=测速方向,desc=下载 上传 双向
 seconds = select,15,5,10,20,30,type=number,tag=测试时长,desc=固定时长模式使用
-mb = select,4,10,20,50,100,type=number,tag=下载量,desc=固定下载量模式使用
+mb = select,4,10,20,50,100,type=number,tag=下载量,desc=固定数据量模式使用
 threads = select,1,2,4,8,type=number,tag=并发线程,desc=默认单线程
 
 [Script]
