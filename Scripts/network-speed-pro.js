@@ -1,5 +1,5 @@
 /*
- * Loon 节点测速 Pro
+ * Loon 节点测速
  * 作者：Qutamd
  *
  * 功能：
@@ -109,7 +109,10 @@ function clamp(value, fallback, allowed) {
 }
 
 const seconds = clamp(args.seconds, 15, [5, 10, 15, 20, 30]);
-const mb = clamp(args.mb, 4, [4, 10, 20, 50, 100]);
+
+// 默认下载量修改为 20 MB
+const mb = clamp(args.mb, 20, [4, 10, 20, 50, 100]);
+
 const threads = clamp(args.threads, 1, [1, 2, 4, 8]);
 
 const CHUNK = 1024 * 1024;
@@ -510,7 +513,6 @@ function runMLab() {
     finished: false
   };
 
-  // 保留原调用接口，但不再记录或输出测速日志。
   function log() {}
 
   function mFormatBytes(bytes) {
@@ -1385,10 +1387,6 @@ function createPayload(bytes) {
   return "A".repeat(bytes);
 }
 
-/*
- * 将一次请求的数据量按请求持续时间分配到对应的秒窗口。
- * 多线程请求会累加到相同窗口。
- */
 function updateResult(result, bytes, elapsed, response) {
   if (bytes <= 0 || elapsed <= 0 || !response) return;
 
@@ -1572,7 +1570,6 @@ async function runFixedTest(type) {
 
       if (amount <= 0) return;
 
-      // 预留数据量，失败时恢复。
       remaining -= amount;
 
       try {
@@ -1801,7 +1798,8 @@ function resultText(label, result) {
 
   output += `测试时间：${new Date().toLocaleString()}`;
 
-  finish("节点测速 Pro", output);
+  // 结果标题去掉 Pro
+  finish("节点测速", output);
 
 })().catch(error => {
   finish(
