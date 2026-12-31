@@ -1,28 +1,22 @@
+
 /*
  * Loon 多平台节点测速
- * 默认：15 秒，4 线程
- *
- * 可选平台：
- * cloudflare
- * librespeed-sg
- * librespeed-jp
- * librespeed-eu
- * librespeed-us
- *
- * 参数示例：
- * platform=cloudflare&seconds=15&threads=4
+ * 默认：Cloudflare / 15秒 / 4线程
+ * 支持：Cloudflare、LibreSpeed（新加坡/日本/欧洲/美国）
+ * 支持插件 Object 参数和旧版字符串参数
  */
 
 const args = parseArgs(
-  typeof $argument !== "undefined" ? $argument : ""
+  typeof $argument !== "undefined" ? $argument : {}
 );
 
 const seconds = clampInt(args.seconds, 15, 5, 60);
 const threads = clampInt(args.threads, 4, 1, 8);
-const platform = (args.platform || "cloudflare").toLowerCase();
+
+const platform = args.platform || "Cloudflare";
 
 const PLATFORMS = {
-  cloudflare: {
+  "Cloudflare": {
     name: "Cloudflare",
     makeUrl: () =>
       `https://speed.cloudflare.com/__down?bytes=1048576&rand=${Date.now()}_${Math.random()}`,
@@ -30,32 +24,32 @@ const PLATFORMS = {
       `https://speed.cloudflare.com/__down?bytes=1&rand=${Date.now()}_${Math.random()}`
   },
 
-  "librespeed-sg": {
-    name: "LibreSpeed Singapore",
+  "LibreSpeed（新加坡）": {
+    name: "LibreSpeed（新加坡）",
     makeUrl: () =>
       `https://speedtest.dsgroupmedia.com/backend/garbage.php?ckSize=1&rand=${Date.now()}_${Math.random()}`,
     pingUrl: () =>
       `https://speedtest.dsgroupmedia.com/backend/empty.php?rand=${Date.now()}_${Math.random()}`
   },
 
-  "librespeed-jp": {
-    name: "LibreSpeed Tokyo",
+  "LibreSpeed（日本）": {
+    name: "LibreSpeed（日本）",
     makeUrl: () =>
       `https://librespeed.a573.net/backend/garbage.php?ckSize=1&rand=${Date.now()}_${Math.random()}`,
     pingUrl: () =>
       `https://librespeed.a573.net/backend/empty.php?rand=${Date.now()}_${Math.random()}`
   },
 
-  "librespeed-eu": {
-    name: "LibreSpeed Europe",
+  "LibreSpeed（欧洲）": {
+    name: "LibreSpeed（欧洲）",
     makeUrl: () =>
       `https://de4.backend.librespeed.org/garbage.php?ckSize=1&rand=${Date.now()}_${Math.random()}`,
     pingUrl: () =>
       `https://de4.backend.librespeed.org/empty.php?rand=${Date.now()}_${Math.random()}`
   },
 
-  "librespeed-us": {
-    name: "LibreSpeed USA",
+  "LibreSpeed（美国）": {
+    name: "LibreSpeed（美国）",
     makeUrl: () =>
       `https://speed.riverside.rocks/garbage.php?ckSize=1&rand=${Date.now()}_${Math.random()}`,
     pingUrl: () =>
@@ -63,7 +57,12 @@ const PLATFORMS = {
   }
 };
 
+// 兼容 Loon Object 参数和旧版字符串参数
 function parseArgs(raw) {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    return raw;
+  }
+
   const result = {};
 
   String(raw || "").split("&").forEach(item => {
@@ -86,6 +85,7 @@ function clampInt(value, fallback, min, max) {
     : fallback;
 }
 
+// 下载请求
 function requestDownload(url, nodeName) {
   return new Promise((resolve, reject) => {
     const request = {
@@ -132,6 +132,7 @@ function requestDownload(url, nodeName) {
   });
 }
 
+// HTTP 延迟请求
 function requestPing(url, nodeName) {
   return new Promise((resolve, reject) => {
     const request = {
@@ -159,6 +160,7 @@ function requestPing(url, nodeName) {
   });
 }
 
+// 速度格式化
 function formatSpeed(speed) {
   if (speed >= 1024 * 1024) {
     return `${(speed / 1024 / 1024).toFixed(2)} MB/s`;
@@ -167,6 +169,7 @@ function formatSpeed(speed) {
   return `${(speed / 1024).toFixed(1)} KB/s`;
 }
 
+// 输出结果
 function finish(title, content) {
   $done({
     title: title,
@@ -181,9 +184,7 @@ function finish(title, content) {
   if (!selected) {
     finish(
       "节点网速测试",
-      "不支持的平台：" + platform +
-      "\n可选平台：\n" +
-      Object.keys(PLATFORMS).join("\n")
+      "不支持的测速平台：" + platform
     );
     return;
   }
@@ -205,6 +206,7 @@ function finish(title, content) {
   let completed = 0;
   let failed = 0;
 
+  // 多线程持续下载
   async function worker() {
     while (Date.now() < deadline) {
       try {
@@ -239,6 +241,7 @@ function finish(title, content) {
 
   const averageSpeed = totalBytes / elapsed;
 
+  // 测量 HTTP 延迟
   let pingText = "失败";
 
   try {
