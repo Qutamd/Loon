@@ -10,18 +10,13 @@
  * 4. 平均速度、最高峰值、累计流量、实际耗时
  * 5. M-Lab NDT7 下载 / 上传 / 双向测速
  *
- * 注意：
- * Cloudflare 支持下载和上传。
- * LibreSpeed 选项目前只用于下载测试。
- * M-Lab NDT7 使用单条 WebSocket 连接，不支持多线程。
- * M-Lab 固定时长模式按设定时长执行。
- * M-Lab 固定数据量模式由客户端目标数据量控制停止。
- * M-Lab 服务端可能主动关闭连接，实际完成量以结果为准。
+ * 速度单位：MB/s 在前，Mbps 在后。
+ * 换算采用十进制：1 MB/s = 8 Mbps。
  */
 
 const CONFIG = {
   cloudflare: {
-    name: "Cloudflare",
+    name: "Cloudflare（全球）",
     download: true,
     upload: true,
     downloadUrl: bytes =>
@@ -32,7 +27,7 @@ const CONFIG = {
   },
 
   "librespeed-sg": {
-    name: "LibreSpeed（新加坡）",
+    name: "LibreSpeed（新加坡服务器）",
     download: true,
     upload: false,
     downloadUrl: bytes =>
@@ -42,7 +37,7 @@ const CONFIG = {
   },
 
   "librespeed-jp": {
-    name: "LibreSpeed（日本）",
+    name: "LibreSpeed（日本服务器）",
     download: true,
     upload: false,
     downloadUrl: bytes =>
@@ -52,7 +47,7 @@ const CONFIG = {
   },
 
   "librespeed-eu": {
-    name: "LibreSpeed（欧洲）",
+    name: "LibreSpeed（欧洲服务器）",
     download: true,
     upload: false,
     downloadUrl: bytes =>
@@ -62,7 +57,7 @@ const CONFIG = {
   },
 
   "librespeed-us": {
-    name: "LibreSpeed（美国）",
+    name: "LibreSpeed（美国服务器）",
     download: true,
     upload: false,
     downloadUrl: bytes =>
@@ -76,7 +71,22 @@ const args = typeof $argument === "object" && $argument
   ? $argument
   : {};
 
-const platform = String(args.platform || "cloudflare");
+/*
+ * 插件中文选项映射为原有内部 ID。
+ * 同时兼容旧版英文参数。
+ */
+const platformAliases = {
+  "Cloudflare（全球）": "cloudflare",
+  "M-Lab NDT7（Google 测速技术）": "mlab",
+  "LibreSpeed（新加坡服务器）": "librespeed-sg",
+  "LibreSpeed（日本服务器）": "librespeed-jp",
+  "LibreSpeed（欧洲服务器）": "librespeed-eu",
+  "LibreSpeed（美国服务器）": "librespeed-us"
+};
+
+const rawPlatform = String(args.platform || "cloudflare");
+const platform = platformAliases[rawPlatform] || rawPlatform;
+
 const mode = String(args.mode || "time");
 const direction = String(args.direction || "download");
 
@@ -110,21 +120,27 @@ function formatBytes(bytes) {
   if (bytes >= 1024 * 1024) {
     return (bytes / 1024 / 1024).toFixed(2) + " MB";
   }
-  return (bytes / 1024).toFixed(1) + " KB";
-}
 
-function formatSpeed(bytesPerSecond) {
-  if (!Number.isFinite(bytesPerSecond)) return "0 KB/s";
-
-  if (bytesPerSecond >= 1024 * 1024) {
-    return (bytesPerSecond / 1024 / 1024).toFixed(2) + " MB/s";
+  if (bytes >= 1024) {
+    return (bytes / 1024).toFixed(1) + " KB";
   }
 
-  return (bytesPerSecond / 1024).toFixed(1) + " KB/s";
+  return bytes.toFixed(0) + " Bytes";
 }
 
-function formatMbps(bytesPerSecond) {
-  return (bytesPerSecond * 8 / 1000000).toFixed(2) + " Mbps";
+/*
+ * 输入：Bytes/s
+ * 输出：MB/s（Mbps）
+ */
+function formatSpeedPair(bytesPerSecond) {
+  const value = Number(bytesPerSecond) || 0;
+
+  return (
+    (value / 1000000).toFixed(2) +
+    " MB/s（" +
+    (value * 8 / 1000000).toFixed(2) +
+    " Mbps）"
+  );
 }
 
 function finish(title, message) {
@@ -137,22 +153,25 @@ function finish(title, message) {
 
 /* =========================================================
  * M-Lab NDT7 模块
+ * 保留原有 NDT7 测速接口和 WebSocket 机制。
  * ========================================================= */
 
 function runMLab() {
   const M = {
-    // 固定时长模式使用此时长。
-    // 固定数据量模式不使用此时间限制。
     TEST_DURATION: seconds * 1000,
 
     MESSAGE_SIZE: 16384,
     SUBPROTOCOL: "net.measurementlab.ndt.v7",
-    MAX_BUFFERED: 256 * 1024,
+
+    // 默认缓冲区调整为 512 KB。
+    MAX_BUFFERED: 512 * 1024,
+
     SEND_INTERVAL: 1,
     FINAL_GRACE: 400,
 
     downloadURL: "",
     uploadURL: "",
+
     serverLocation: "未知",
     serverMachine: "未知",
 
@@ -201,12 +220,28 @@ function runMLab() {
     return bytes.toFixed(0) + " Bytes";
   }
 
-  function mFormatSpeed(value) {
-    return (Number(value) || 0).toFixed(2) + " Mbps";
+  /*
+   * 输入单位：Mbps
+   * 输出顺序：MB/s 在前，Mbps 在后。
+   */
+  function mFormatSpeed(mbps) {
+    const value = Number(mbps) || 0;
+
+    return (
+      (value / 8).toFixed(2) +
+      " MB/s（" +
+      value.toFixed(2) +
+      " Mbps）"
+    );
   }
 
+  /*
+   * milliseconds 必须为毫秒。
+   * 返回 Mbps。
+   */
   function mSpeed(bytes, milliseconds) {
     if (!milliseconds || milliseconds <= 0) return 0;
+
     return bytes * 8 / milliseconds / 1000;
   }
 
@@ -214,6 +249,7 @@ function runMLab() {
     return {
       bytes: 0,
       messages: 0,
+
       startTime: 0,
       endTime: 0,
 
@@ -225,7 +261,9 @@ function runMLab() {
 
       peakMbps: 0,
       secondBuckets: {},
-      error: ""
+
+      error: "",
+      status: ""
     };
   }
 
@@ -313,7 +351,8 @@ function runMLab() {
         }
 
         if (typeof json.AppInfo.ElapsedTime === "number") {
-          result.appElapsed = json.AppInfo.ElapsedTime / 1000;
+          // NDT7 AppInfo.ElapsedTime 单位为微秒。
+          result.appElapsed = json.AppInfo.ElapsedTime / 1000000;
         }
       }
 
@@ -325,20 +364,19 @@ function runMLab() {
         }
 
         if (typeof tcp.ElapsedTime === "number") {
-          result.tcpElapsed = tcp.ElapsedTime / 1000;
+          // TCPInfo.ElapsedTime 单位为微秒。
+          result.tcpElapsed = tcp.ElapsedTime / 1000000;
         }
       }
 
       result.messages++;
 
-      if (
-        label === "上传" &&
-        result.messages <= 3
-      ) {
+      if (label === "上传" && result.messages <= 3) {
         log("上传服务端采样", {
           AppInfoBytes: result.appBytes,
+          AppInfoElapsedSeconds: result.appElapsed,
           TCPBytesReceived: result.tcpBytes,
-          TCPElapsedMs: result.tcpElapsed
+          TCPElapsedSeconds: result.tcpElapsed
         });
       }
 
@@ -383,9 +421,11 @@ function runMLab() {
         mFinish(
           "M-Lab 服务器查询失败",
           "HTTP 状态：" +
-          (response
-            ? (response.statusCode || response.status)
-            : "无响应") +
+          (
+            response
+              ? (response.statusCode || response.status)
+              : "无响应"
+          ) +
           "\n错误：" + String(error || "未知")
         );
         return;
@@ -431,10 +471,7 @@ function runMLab() {
           machine: M.serverMachine
         });
 
-        if (
-          !M.downloadURL ||
-          !M.uploadURL
-        ) {
+        if (!M.downloadURL || !M.uploadURL) {
           mFinish(
             "NDT7 地址不完整",
             "服务器没有同时返回下载和上传地址。"
@@ -473,6 +510,24 @@ function runMLab() {
     return mode === "size";
   }
 
+  function getTargetStatus(bytes, failed) {
+    if (!isSizeMode()) {
+      return failed ? "测试失败" : "测试完成";
+    }
+
+    if (bytes >= getTargetBytes()) {
+      return "已达到目标";
+    }
+
+    if (failed) {
+      return "测试失败";
+    }
+
+    return "服务器提前结束（未达到目标）";
+  }
+
+  /* -------------------- 下载测速 -------------------- */
+
   function runDownload(onComplete) {
     const result = mCreateResult();
     M.downloadResult = result;
@@ -483,7 +538,7 @@ function runMLab() {
 
     const targetBytes = getTargetBytes();
 
-    function completeDownload(reason) {
+    function completeDownload(reason, failed) {
       if (completed || M.finished) return;
 
       completed = true;
@@ -503,10 +558,16 @@ function runMLab() {
 
       result.peakMbps = calculatePeak(result);
 
+      result.status = getTargetStatus(
+        result.bytes,
+        !!failed
+      );
+
       log("下载完成", {
         bytes: result.bytes,
         messages: result.messages,
         reason: reason,
+        status: result.status,
         targetBytes: isSizeMode() ? targetBytes : null,
         targetReached: isSizeMode()
           ? result.bytes >= targetBytes
@@ -538,10 +599,9 @@ function runMLab() {
         });
 
         // 固定时长模式才启用计时器。
-        // 固定数据量模式等待接收达到目标数据量。
         if (!isSizeMode()) {
           durationTimer = setTimeout(function () {
-            completeDownload("达到测试时长");
+            completeDownload("达到测试时长", false);
           }, M.TEST_DURATION);
         }
       };
@@ -554,14 +614,16 @@ function runMLab() {
         if (size > 0) {
           result.bytes += size;
           result.messages++;
+
           recordSecond(result, size);
 
           if (
             isSizeMode() &&
             result.bytes >= targetBytes
           ) {
-            completeDownload("达到目标数据量");
+            completeDownload("达到目标数据量", false);
           }
+
         } else if (typeof event.data === "string") {
           parseServerMessage(event.data, result, "下载");
         }
@@ -569,7 +631,7 @@ function runMLab() {
 
       ws.onerror = function () {
         log("下载 WebSocket 错误");
-        completeDownload("WebSocket 下载错误");
+        completeDownload("WebSocket 下载错误", true);
       };
 
       ws.onclose = function (event) {
@@ -578,13 +640,15 @@ function runMLab() {
           reason: event ? event.reason : null
         });
 
-        completeDownload("服务器关闭下载连接");
+        completeDownload("服务器关闭下载连接", false);
       };
 
     } catch (e) {
       mFinish("M-Lab 下载连接失败", String(e));
     }
   }
+
+  /* -------------------- 上传测速 -------------------- */
 
   function runUpload(onComplete) {
     const result = mCreateResult();
@@ -619,7 +683,7 @@ function runMLab() {
       statusTimer = null;
     }
 
-    function finalizeUpload(reason) {
+    function finalizeUpload(reason, failed) {
       if (completed || M.finished) return;
 
       completed = true;
@@ -635,6 +699,10 @@ function runMLab() {
 
       result.peakMbps = calculatePeak(result);
 
+      /*
+       * 优先使用 AppInfo。
+       * 缺失时回退 TCPInfo.BytesReceived。
+       */
       if (
         result.appBytes !== null &&
         result.appElapsed > 0
@@ -642,6 +710,7 @@ function runMLab() {
         result.serverBytes = result.appBytes;
         result.serverElapsed = result.appElapsed;
         result.serverSource = "NDT7 AppInfo 应用层统计";
+
       } else if (
         result.tcpBytes !== null &&
         result.tcpElapsed > 0
@@ -649,15 +718,17 @@ function runMLab() {
         result.serverBytes = result.tcpBytes;
         result.serverElapsed = result.tcpElapsed;
         result.serverSource = "TCPInfo.BytesReceived TCP 层统计";
+
       } else {
         result.serverBytes = 0;
         result.serverElapsed = 0;
         result.serverSource = "服务端未返回有效字节统计";
       }
 
+      // serverElapsed 为秒，转换为毫秒后传入 mSpeed。
       result.serverAverageMbps = mSpeed(
         result.serverBytes,
-        result.serverElapsed
+        result.serverElapsed * 1000
       );
 
       result.clientAverageMbps = mSpeed(
@@ -668,15 +739,23 @@ function runMLab() {
       result.sendCalls = sendCalls;
       result.pauseCount = pauseCount;
 
+      result.status = getTargetStatus(
+        result.bytes,
+        !!failed
+      );
+
       log("上传完成", {
         reason: reason,
+        status: result.status,
         sendCalls: sendCalls,
         clientBytes: result.bytes,
         serverBytes: result.serverBytes,
+        serverElapsedSeconds: result.serverElapsed,
         serverSource: result.serverSource,
         tcpBytes: result.tcpBytes,
         appBytes: result.appBytes,
         pauseCount: pauseCount,
+        maxBuffered: M.MAX_BUFFERED,
         targetBytes: isSizeMode() ? targetBytes : null,
         targetReached: isSizeMode()
           ? result.bytes >= targetBytes
@@ -687,7 +766,7 @@ function runMLab() {
       onComplete();
     }
 
-    function stopSending(reason) {
+    function stopSending(reason, failed) {
       if (stopping || completed || M.finished) return;
 
       stopping = true;
@@ -704,7 +783,7 @@ function runMLab() {
 
       // 停止发送后留出时间接收服务端最终统计。
       graceTimer = setTimeout(function () {
-        finalizeUpload(reason);
+        finalizeUpload(reason, !!failed);
       }, M.FINAL_GRACE);
     }
 
@@ -716,26 +795,26 @@ function runMLab() {
       ) return;
 
       if (ws.readyState !== 1) {
-        stopSending("上传连接已关闭");
+        stopSending("上传连接已关闭", false);
         return;
       }
 
-      // 固定时长模式检查时间。
-      // 固定数据量模式不受时间限制。
+      // 固定时长模式才检查时间。
       if (!isSizeMode()) {
         const elapsed = Date.now() - result.startTime;
 
         if (elapsed >= M.TEST_DURATION) {
-          stopSending("达到测试时长");
+          stopSending("达到测试时长", false);
           return;
         }
       }
 
+      // 固定数据量模式按目标数据量停止。
       if (
         isSizeMode() &&
         result.bytes >= targetBytes
       ) {
-        stopSending("达到目标数据量");
+        stopSending("达到目标数据量", false);
         return;
       }
 
@@ -745,6 +824,7 @@ function runMLab() {
         buffered = Number(ws.bufferedAmount) || 0;
       } catch (e) {}
 
+      // 保留 WebSocket 背压控制。
       if (buffered >= M.MAX_BUFFERED) {
         pauseCount++;
 
@@ -766,7 +846,7 @@ function runMLab() {
       }
 
       if (sendLength <= 0) {
-        stopSending("达到目标数据量");
+        stopSending("达到目标数据量", false);
         return;
       }
 
@@ -796,7 +876,7 @@ function runMLab() {
 
       } catch (e) {
         log("上传 send 异常", String(e));
-        stopSending("发送数据失败：" + String(e));
+        stopSending("发送数据失败：" + String(e), true);
         return;
       }
 
@@ -821,15 +901,15 @@ function runMLab() {
           protocol: ws.protocol || "",
           messageSize: M.MESSAGE_SIZE,
           mode: mode,
-          targetBytes: isSizeMode() ? targetBytes : null
+          targetBytes: isSizeMode() ? targetBytes : null,
+          maxBuffered: M.MAX_BUFFERED
         });
 
         sendNext();
 
-        // 固定时长模式才启用计时器。
         if (!isSizeMode()) {
           durationTimer = setTimeout(function () {
-            stopSending("达到测试时长");
+            stopSending("达到测试时长", false);
           }, M.TEST_DURATION);
         }
 
@@ -869,7 +949,7 @@ function runMLab() {
           bufferedAmount: ws.bufferedAmount
         });
 
-        stopSending("WebSocket 上传错误");
+        stopSending("WebSocket 上传错误", true);
       };
 
       ws.onclose = function (event) {
@@ -880,9 +960,9 @@ function runMLab() {
         });
 
         if (stopping) {
-          finalizeUpload("服务器关闭上传连接");
+          finalizeUpload("服务器关闭上传连接", false);
         } else {
-          stopSending("服务器关闭上传连接");
+          stopSending("服务器关闭上传连接", false);
         }
       };
 
@@ -891,12 +971,12 @@ function runMLab() {
     }
   }
 
+  /* -------------------- M-Lab 结果 -------------------- */
+
   function getDownloadText() {
     const d = M.downloadResult;
 
     if (!d) return "";
-
-    const reached = d.bytes >= getTargetBytes();
 
     return (
       "【下载测速】" +
@@ -909,7 +989,7 @@ function runMLab() {
       " 秒" +
       (isSizeMode()
         ? "\n目标数据量：" + mb + " MB" +
-          "\n数据量状态：" + (reached ? "已达到目标" : "未达到目标")
+          "\n数据量状态：" + d.status
         : "")
     );
   }
@@ -919,8 +999,6 @@ function runMLab() {
 
     if (!u) return "";
 
-    const reached = u.bytes >= getTargetBytes();
-
     return (
       "【上传测速】" +
       "\n服务端统计速度：" + mFormatSpeed(u.serverAverageMbps) +
@@ -928,7 +1006,7 @@ function runMLab() {
       "\n客户端发送数据：" + mFormatBytes(u.bytes) +
       "\n服务端统计数据：" + mFormatBytes(u.serverBytes) +
       "\n服务端统计耗时：" +
-      (u.serverElapsed / 1000).toFixed(3) +
+      u.serverElapsed.toFixed(3) +
       " 秒" +
       "\n上传统计来源：" + u.serverSource +
       "\n1秒窗口峰值：" + mFormatSpeed(u.peakMbps) +
@@ -940,7 +1018,7 @@ function runMLab() {
       " 秒" +
       (isSizeMode()
         ? "\n目标数据量：" + mb + " MB" +
-          "\n数据量状态：" + (reached ? "已达到目标" : "未达到目标")
+          "\n数据量状态：" + u.status
         : "")
     );
   }
@@ -957,6 +1035,7 @@ function runMLab() {
         ? "\n目标数据量：" + mb + " MB"
         : "\n目标时长：" + seconds + " 秒") +
       "\n并发线程：单 WebSocket 连接" +
+      "\n上传缓冲区上限：" + (M.MAX_BUFFERED / 1024) + " KB" +
       "\n------------------------------"
     );
   }
@@ -971,7 +1050,8 @@ function runMLab() {
       "\n5. TCP 层统计包含 WebSocket、TLS、TCP/IP 等开销。" +
       "\n6. 固定时长模式按照设定秒数停止。" +
       "\n7. 固定数据量模式由客户端收发数据量控制停止。" +
-      "\n8. 服务端可能提前关闭连接，未达到目标时会明确标记。"
+      "\n8. 服务端提前关闭且未达到目标时，会明确标记。" +
+      "\n9. 速度单位采用十进制：1 MB/s = 8 Mbps。"
     );
   }
 
@@ -1004,16 +1084,23 @@ function runMLab() {
     mFinish("M-Lab NDT7 双向测速完成", output);
   }
 
-  // 固定数据量模式给予较长的安全时间。
-  // 固定时长模式继续使用 35 秒保护。
+  /*
+   * 双向测速是下载、上传顺序执行。
+   * 全局保护时间按方向和设置时长计算，避免 30 秒双向
+   * 测试被原来的 35 秒全局计时器提前终止。
+   */
   const globalTimeout = isSizeMode()
     ? 30 * 60 * 1000
-    : 35000;
+    : Math.max(
+        35000,
+        seconds * (direction === "both" ? 2 : 1) * 1000 + 15000
+      );
 
   M.globalTimer = setTimeout(function () {
     log("全局超时", {
       timeout: globalTimeout,
-      mode: mode
+      mode: mode,
+      direction: direction
     });
 
     mFinish(
@@ -1047,13 +1134,16 @@ function getRequestOptions(url, method, body) {
     timeout: 15000
   };
 
-  if (nodeName) request.node = nodeName;
+  if (nodeName) {
+    request.node = nodeName;
+  }
 
   if (method === "POST") {
     request.headers = {
       "Content-Type": "application/octet-stream",
       "Cache-Control": "no-cache"
     };
+
     request.body = body;
   }
 
@@ -1115,7 +1205,12 @@ function httpRequest(url, method, body) {
 
 async function measurePing() {
   const start = Date.now();
-  await httpRequest(selected.pingUrl(), "GET");
+
+  await httpRequest(
+    selected.pingUrl(),
+    "GET"
+  );
+
   return Date.now() - start;
 }
 
@@ -1127,10 +1222,12 @@ function updateResult(result, bytes, elapsed) {
   if (bytes <= 0 || elapsed <= 0) return;
 
   result.totalBytes += bytes;
+
   result.peak = Math.max(
     result.peak,
     bytes / (elapsed / 1000)
   );
+
   result.completed++;
 }
 
@@ -1161,6 +1258,7 @@ async function runTimedTest(type) {
             response.received || CHUNK,
             response.elapsed
           );
+
         } else {
           const payload = createPayload(UPLOAD_CHUNK);
 
@@ -1176,6 +1274,7 @@ async function runTimedTest(type) {
             response.elapsed
           );
         }
+
       } catch (e) {
         result.failed++;
         await sleep(200);
@@ -1184,10 +1283,14 @@ async function runTimedTest(type) {
   }
 
   await Promise.all(
-    Array.from({ length: threads }, () => worker())
+    Array.from(
+      { length: threads },
+      () => worker()
+    )
   );
 
   result.elapsed = (Date.now() - start) / 1000;
+
   return result;
 }
 
@@ -1229,6 +1332,7 @@ async function runFixedTest(type) {
             response.received || amount,
             response.elapsed
           );
+
         } else {
           const payload = createPayload(amount);
 
@@ -1244,6 +1348,7 @@ async function runFixedTest(type) {
             response.elapsed
           );
         }
+
       } catch (e) {
         result.failed++;
       }
@@ -1251,10 +1356,14 @@ async function runFixedTest(type) {
   }
 
   await Promise.all(
-    Array.from({ length: threads }, () => worker())
+    Array.from(
+      { length: threads },
+      () => worker()
+    )
   );
 
   result.elapsed = (Date.now() - start) / 1000;
+
   return result;
 }
 
@@ -1262,6 +1371,7 @@ async function runDirection(type) {
   if (mode === "size") {
     return await runFixedTest(type);
   }
+
   return await runTimedTest(type);
 }
 
@@ -1270,9 +1380,8 @@ function resultText(label, result) {
     Math.max(result.elapsed, 0.001);
 
   return (
-    `${label}平均速度：${formatSpeed(average)}\n` +
-    `${label}平均带宽：${formatMbps(average)}\n` +
-    `${label}最高峰值：${formatSpeed(result.peak)}\n` +
+    `${label}平均速度：${formatSpeedPair(average)}\n` +
+    `${label}最高峰值：${formatSpeedPair(result.peak)}\n` +
     `${label}累计数据：${formatBytes(result.totalBytes)}\n` +
     `${label}测试耗时：${result.elapsed.toFixed(2)} 秒\n` +
     `${label}成功请求：${result.completed}\n` +
@@ -1309,7 +1418,10 @@ function resultText(label, result) {
   }
 
   if (!selected) {
-    finish("测速失败", "不支持的测速平台：" + platform);
+    finish(
+      "测速失败",
+      "不支持的测速平台：" + rawPlatform
+    );
     return;
   }
 
@@ -1319,7 +1431,8 @@ function resultText(label, result) {
   ) {
     finish(
       "暂不支持上传",
-      selected.name + " 当前只配置了下载接口。\n" +
+      selected.name +
+      " 当前只配置了下载接口。\n" +
       "请切换到 Cloudflare 或 M-Lab NDT7 进行上传测速。"
     );
     return;
@@ -1334,11 +1447,17 @@ function resultText(label, result) {
   let downloadResult = null;
   let uploadResult = null;
 
-  if (direction === "download" || direction === "both") {
+  if (
+    direction === "download" ||
+    direction === "both"
+  ) {
     downloadResult = await runDirection("download");
   }
 
-  if (direction === "upload" || direction === "both") {
+  if (
+    direction === "upload" ||
+    direction === "both"
+  ) {
     uploadResult = await runDirection("upload");
   }
 
