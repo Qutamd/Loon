@@ -172,200 +172,156 @@ function finish(title, message) {
  * ========================================================= */
 
 const COUNTRY_ZH = {
-  US: "美国",
-  USA: "美国",
-  JP: "日本",
-  JPN: "日本",
-  SG: "新加坡",
-  SGP: "新加坡",
-  DE: "德国",
-  DEU: "德国",
-  NL: "荷兰",
-  NLD: "荷兰",
-  GB: "英国",
-  GBR: "英国",
-  UK: "英国",
-  FR: "法国",
-  FRA: "法国",
-  CA: "加拿大",
-  CAN: "加拿大",
-  AU: "澳大利亚",
-  AUS: "澳大利亚",
-  HK: "中国香港",
-  TW: "中国台湾",
-  KR: "韩国",
-  KOR: "韩国",
-  IN: "印度",
-  IND: "印度",
-  BR: "巴西",
-  BRA: "巴西",
-  ES: "西班牙",
-  ESP: "西班牙",
-  IT: "意大利",
-  ITA: "意大利",
-  CH: "瑞士",
-  CHE: "瑞士",
-  SE: "瑞典",
-  SWE: "瑞典",
-  FI: "芬兰",
-  FIN: "芬兰",
-  NO: "挪威",
-  NOR: "挪威",
-  PL: "波兰",
-  POL: "波兰",
-  IE: "爱尔兰",
-  IRL: "爱尔兰",
-  BE: "比利时",
-  BEL: "比利时",
-  AT: "奥地利",
-  AUT: "奥地利",
-  CZ: "捷克",
-  CZE: "捷克",
-  RU: "俄罗斯",
-  RUS: "俄罗斯",
-  TH: "泰国",
-  THA: "泰国",
-  ID: "印度尼西亚",
-  IDN: "印度尼西亚",
-  MY: "马来西亚",
-  MYS: "马来西亚",
-  PH: "菲律宾",
-  PHL: "菲律宾",
-  VN: "越南",
-  VNM: "越南",
-  CN: "中国",
-  CHN: "中国",
-  NZ: "新西兰",
-  NZL: "新西兰",
-  MX: "墨西哥",
-  MEX: "墨西哥",
-  AR: "阿根廷",
-  ARG: "阿根廷",
-  ZA: "南非",
-  ZAF: "南非",
-  TR: "土耳其",
-  TUR: "土耳其",
-  AE: "阿联酋",
-  ARE: "阿联酋",
-  IL: "以色列",
-  ISR: "以色列",
-  PT: "葡萄牙",
-  PRT: "葡萄牙",
-  GR: "希腊",
-  GRC: "希腊",
-  RO: "罗马尼亚",
-  ROU: "罗马尼亚",
-  HU: "匈牙利",
-  HUN: "匈牙利",
-  DK: "丹麦",
-  DNK: "丹麦"
+  US: "美国", USA: "美国",
+  JP: "日本", JPN: "日本",
+  SG: "新加坡", SGP: "新加坡",
+  DE: "德国", DEU: "德国",
+  NL: "荷兰", NLD: "荷兰",
+  GB: "英国", GBR: "英国", UK: "英国",
+  FR: "法国", FRA: "法国",
+  CA: "加拿大", CAN: "加拿大",
+  AU: "澳大利亚", AUS: "澳大利亚",
+  HK: "中国香港", TW: "中国台湾",
+  KR: "韩国", KOR: "韩国",
+  IN: "印度", IND: "印度",
+  BR: "巴西", BRA: "巴西",
+  ES: "西班牙", ESP: "西班牙",
+  IT: "意大利", ITA: "意大利",
+  CH: "瑞士", CHE: "瑞士",
+  SE: "瑞典", SWE: "瑞典",
+  FI: "芬兰", FIN: "芬兰",
+  NO: "挪威", NOR: "挪威",
+  PL: "波兰", POL: "波兰",
+  IE: "爱尔兰", IRL: "爱尔兰",
+  BE: "比利时", BEL: "比利时",
+  AT: "奥地利", AUT: "奥地利",
+  CZ: "捷克", CZE: "捷克",
+  RU: "俄罗斯", RUS: "俄罗斯",
+  TH: "泰国", THA: "泰国",
+  ID: "印度尼西亚", IDN: "印度尼西亚",
+  MY: "马来西亚", MYS: "马来西亚",
+  PH: "菲律宾", PHL: "菲律宾",
+  VN: "越南", VNM: "越南",
+  CN: "中国", CHN: "中国",
+  NZ: "新西兰", NZL: "新西兰",
+  MX: "墨西哥", MEX: "墨西哥",
+  AR: "阿根廷", ARG: "阿根廷",
+  ZA: "南非", ZAF: "南非",
+  TR: "土耳其", TUR: "土耳其",
+  AE: "阿联酋", ARE: "阿联酋",
+  IL: "以色列", ISR: "以色列",
+  PT: "葡萄牙", PRT: "葡萄牙",
+  GR: "希腊", GRC: "希腊",
+  RO: "罗马尼亚", ROU: "罗马尼亚",
+  HU: "匈牙利", HUN: "匈牙利",
+  DK: "丹麦", DNK: "丹麦"
 };
 
 const COUNTRY_NAME_ZH = {
   "United States": "美国",
   "United States of America": "美国",
-  "Japan": "日本",
-  "Singapore": "新加坡",
-  "Germany": "德国",
-  "Netherlands": "荷兰",
+  Japan: "日本",
+  Singapore: "新加坡",
+  Germany: "德国",
+  Netherlands: "荷兰",
   "United Kingdom": "英国",
-  "France": "法国",
-  "Canada": "加拿大",
-  "Australia": "澳大利亚",
+  France: "法国",
+  Canada: "加拿大",
+  Australia: "澳大利亚",
   "Hong Kong": "中国香港",
-  "Taiwan": "中国台湾",
+  Taiwan: "中国台湾",
   "South Korea": "韩国",
-  "Korea": "韩国",
-  "India": "印度",
-  "Brazil": "巴西",
-  "Spain": "西班牙",
-  "Italy": "意大利",
-  "Switzerland": "瑞士",
-  "Sweden": "瑞典",
-  "Finland": "芬兰",
-  "Norway": "挪威",
-  "Poland": "波兰",
-  "Ireland": "爱尔兰",
-  "Belgium": "比利时",
-  "Austria": "奥地利",
+  Korea: "韩国",
+  India: "印度",
+  Brazil: "巴西",
+  Spain: "西班牙",
+  Italy: "意大利",
+  Switzerland: "瑞士",
+  Sweden: "瑞典",
+  Finland: "芬兰",
+  Norway: "挪威",
+  Poland: "波兰",
+  Ireland: "爱尔兰",
+  Belgium: "比利时",
+  Austria: "奥地利",
   "Czech Republic": "捷克",
-  "Czechia": "捷克",
-  "Russia": "俄罗斯",
-  "Thailand": "泰国",
-  "Indonesia": "印度尼西亚",
-  "Malaysia": "马来西亚",
-  "Philippines": "菲律宾",
-  "Vietnam": "越南",
-  "China": "中国",
+  Czechia: "捷克",
+  Russia: "俄罗斯",
+  Thailand: "泰国",
+  Indonesia: "印度尼西亚",
+  Malaysia: "马来西亚",
+  Philippines: "菲律宾",
+  Vietnam: "越南",
+  China: "中国",
   "New Zealand": "新西兰",
-  "Mexico": "墨西哥",
-  "Argentina": "阿根廷",
+  Mexico: "墨西哥",
+  Argentina: "阿根廷",
   "South Africa": "南非",
-  "Turkey": "土耳其",
-  "Türkiye": "土耳其",
+  Turkey: "土耳其",
+  Türkiye: "土耳其",
   "United Arab Emirates": "阿联酋",
-  "Israel": "以色列",
-  "Portugal": "葡萄牙",
-  "Greece": "希腊",
-  "Romania": "罗马尼亚",
-  "Hungary": "匈牙利",
-  "Denmark": "丹麦"
+  Israel: "以色列",
+  Portugal: "葡萄牙",
+  Greece: "希腊",
+  Romania: "罗马尼亚",
+  Hungary: "匈牙利",
+  Denmark: "丹麦"
 };
 
 const CITY_ZH = {
-  "Tokyo": "东京",
-  "Osaka": "大阪",
-  "Nagoya": "名古屋",
-  "Fukuoka": "福冈",
-  "Sapporo": "札幌",
-  "Singapore": "新加坡",
+  Tokyo: "东京",
+  Osaka: "大阪",
+  Nagoya: "名古屋",
+  Fukuoka: "福冈",
+  Sapporo: "札幌",
+  Singapore: "新加坡",
   "Hong Kong": "香港",
-  "Taipei": "台北",
-  "Seoul": "首尔",
-  "Busan": "釜山",
-  "Frankfurt": "法兰克福",
-  "Berlin": "柏林",
-  "Munich": "慕尼黑",
-  "London": "伦敦",
-  "Manchester": "曼彻斯特",
-  "Paris": "巴黎",
-  "Amsterdam": "阿姆斯特丹",
+  Taipei: "台北",
+  Seoul: "首尔",
+  Busan: "釜山",
+  Frankfurt: "法兰克福",
+  Berlin: "柏林",
+  Munich: "慕尼黑",
+  London: "伦敦",
+  Manchester: "曼彻斯特",
+  Paris: "巴黎",
+  Amsterdam: "阿姆斯特丹",
   "New York": "纽约",
   "Los Angeles": "洛杉矶",
   "San Francisco": "旧金山",
-  "Seattle": "西雅图",
-  "Chicago": "芝加哥",
-  "Dallas": "达拉斯",
-  "Miami": "迈阿密",
-  "Washington": "华盛顿",
-  "Sydney": "悉尼",
-  "Melbourne": "墨尔本",
-  "Toronto": "多伦多",
-  "Vancouver": "温哥华",
+  Seattle: "西雅图",
+  Chicago: "芝加哥",
+  Dallas: "达拉斯",
+  Miami: "迈阿密",
+  Washington: "华盛顿",
+  Sydney: "悉尼",
+  Melbourne: "墨尔本",
+  Toronto: "多伦多",
+  Vancouver: "温哥华",
   "Sao Paulo": "圣保罗",
-  "Zurich": "苏黎世",
-  "Stockholm": "斯德哥尔摩",
-  "Helsinki": "赫尔辛基",
-  "Oslo": "奥斯陆",
-  "Warsaw": "华沙",
-  "Dublin": "都柏林",
-  "Brussels": "布鲁塞尔",
-  "Vienna": "维也纳",
-  "Prague": "布拉格",
-  "Moscow": "莫斯科",
-  "Bangkok": "曼谷",
-  "Jakarta": "雅加达",
+  Zurich: "苏黎世",
+  Stockholm: "斯德哥尔摩",
+  Helsinki: "赫尔辛基",
+  Oslo: "奥斯陆",
+  Warsaw: "华沙",
+  Dublin: "都柏林",
+  Brussels: "布鲁塞尔",
+  Vienna: "维也纳",
+  Prague: "布拉格",
+  Moscow: "莫斯科",
+  Bangkok: "曼谷",
+  Jakarta: "雅加达",
   "Kuala Lumpur": "吉隆坡",
-  "Manila": "马尼拉",
+  Manila: "马尼拉",
   "Ho Chi Minh City": "胡志明市",
-  "Hanoi": "河内",
-  "Dubai": "迪拜",
+  Hanoi: "河内",
+  Dubai: "迪拜",
   "Tel Aviv": "特拉维夫",
-  "Lisbon": "里斯本",
-  "Athens": "雅典",
-  "Bucharest": "布加勒斯特",
-  "Budapest": "布达佩斯",
-  "Copenhagen": "哥本哈根"
+  Lisbon: "里斯本",
+  Athens: "雅典",
+  Bucharest: "布加勒斯特",
+  Budapest: "布达佩斯",
+  Copenhagen: "哥本哈根"
 };
 
 function getCountryChinese(country) {
@@ -500,22 +456,16 @@ function runMLab() {
     SUBPROTOCOL: "net.measurementlab.ndt.v7",
     MAX_BUFFERED: 512 * 1024,
     FINAL_GRACE: 400,
-
     downloadURL: "",
     uploadURL: "",
-
     serverLocation: "位置未知",
     serverMachine: "未知",
-
     downloadResult: null,
     uploadResult: null,
-
     currentWS: null,
     globalTimer: null,
     finished: false
   };
-
-  function log() {}
 
   function mFormatBytes(bytes) {
     bytes = Number(bytes) || 0;
@@ -1549,13 +1499,27 @@ async function runTimedTest(type) {
   return result;
 }
 
-/* 固定数据量 */
+/* =========================================================
+ * 固定数据量：任务额度预留与回收
+ *
+ * 每个 Worker 在发起请求前同步预留额度。
+ * JavaScript 同一事件循环内，预留操作不会被其他
+ * Worker 插入执行，因此不会重复领取同一份额度。
+ *
+ * 请求失败：归还本次预留额度。
+ * 下载不足：只统计实际收到的额度，并归还差额。
+ * 下载超出：统计时最多计入本次预留额度。
+ * ========================================================= */
 
 async function runFixedTest(type) {
   const result = createHttpResult();
 
   const targetBytes = mb * 1024 * 1024;
+
+  // 尚未分配给 Worker 的额度
   let remaining = targetBytes;
+
+  // 全局失败次数
   let totalFailures = 0;
 
   const MAX_FAILURES = 20;
@@ -1563,16 +1527,47 @@ async function runFixedTest(type) {
   const start = Date.now();
   result.startTime = start;
 
+  // 归还任务额度
+  function releaseReservation(bytes) {
+    if (bytes <= 0) return;
+
+    remaining = Math.min(
+      targetBytes,
+      remaining + bytes
+    );
+  }
+
+  // 领取任务额度
+  // 该函数内部没有 await，额度预留是同步完成的
+  function reserveTask() {
+    if (remaining <= 0) return 0;
+
+    const chunkSize = type === "download"
+      ? CHUNK
+      : UPLOAD_CHUNK;
+
+    const amount = Math.min(
+      chunkSize,
+      remaining
+    );
+
+    remaining -= amount;
+
+    return amount;
+  }
+
   async function worker() {
-    while (remaining > 0 && totalFailures < MAX_FAILURES) {
-      const amount = Math.min(
-        type === "download" ? CHUNK : UPLOAD_CHUNK,
-        remaining
-      );
+    while (true) {
+      if (totalFailures >= MAX_FAILURES) {
+        return;
+      }
 
-      if (amount <= 0) return;
+      // 先预留额度，再发请求
+      const amount = reserveTask();
 
-      remaining -= amount;
+      if (amount <= 0) {
+        return;
+      }
 
       try {
         let response;
@@ -1583,17 +1578,27 @@ async function runFixedTest(type) {
             "GET"
           );
 
-          const received = response.received || amount;
+          // 优先使用响应实际字节数
+          const actualReceived = response.received > 0
+            ? response.received
+            : amount;
+
+          // 本次任务最多只计入预留额度
+          const creditedBytes = Math.min(
+            actualReceived,
+            amount
+          );
 
           updateResult(
             result,
-            received,
+            creditedBytes,
             response.elapsed,
             response
           );
 
-          if (received < amount) {
-            remaining += amount - received;
+          // 下载不足：归还未完成部分，供其他 Worker 领取
+          if (creditedBytes < amount) {
+            releaseReservation(amount - creditedBytes);
           }
 
         } else {
@@ -1605,6 +1610,7 @@ async function runFixedTest(type) {
             payload
           );
 
+          // 上传成功后才计入完成数据量
           updateResult(
             result,
             amount,
@@ -1616,7 +1622,9 @@ async function runFixedTest(type) {
       } catch (e) {
         result.failed++;
         totalFailures++;
-        remaining += amount;
+
+        // 请求失败，归还本次预留额度
+        releaseReservation(amount);
 
         if (totalFailures < MAX_FAILURES) {
           await sleep(300);
