@@ -3,9 +3,9 @@
 // 流程：节点匹配 -> 申请测速会话(token) -> 下载/上传测速 -> 结束会话。
 
 const NODE = "DIRECT";
-const IMEI = "TS" + "0123456789ABCDEF";
+const IMEI = "TS" + Math.random().toString(16).slice(2, 18).toUpperCase().padEnd(16, "0");
 const MODEL = "Android";
-const BANDWIDTH = 1000;
+const BANDWIDTH = 200;
 const DOWN_BYTES = 25 * 1024 * 1024; // 下载测速取 25 MB（Range）
 const UP_BYTES = 5 * 1024 * 1024;    // 上传测速 5 MB
 
@@ -94,7 +94,7 @@ async function main() {
     base + "/speed/dovalid?key=&flag=true&bandwidth=" + BANDWIDTH +
     "&model=" + MODEL + "&imei=" + IMEI + "&time=" + t +
     "&app=globalspeed&token=" + token + "&pkg=com.cnspeedtest.globalspeed",
-    { timeout: 15000 });
+    { timeout: 15000, headers: { "Accept-Encoding": "gzip" } });
   const reply = String(sess.data).trim();
   if (reply.indexOf("1-") !== 0) throw new Error("会话申请失败：" + reply);
   const key = reply.substring(2);
@@ -104,7 +104,7 @@ async function main() {
   const down = await req("get",
     base + "/speed/File(1G).dl?r=" + Math.floor(Date.now() / 1000) + "&key=" + key,
     { timeout: 60000, binary: true,
-      headers: { "Range": "bytes=0-" + (DOWN_BYTES - 1), "Accept": "*/*" } });
+      headers: { "Range": "bytes=0-" + (DOWN_BYTES - 1), "Accept": "*/*", "Accept-Encoding": "identity" } });
   if (down.status >= 400) throw new Error("下载测速被拒（HTTP " + down.status + "）");
   const downMbps = mbps(down.bytes, down.ms);
 
