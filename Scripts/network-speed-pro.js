@@ -5,7 +5,7 @@
  * 功能：
  * 1. 固定测试时长 / 固定数据量
  * 2. 下载 / 上传 / 双向测速
- * 3. 1 / 2 / 4 / 8 / 16 / 32 / 64 线程
+ * 3. 1 / 2 / 4 / 8 / 16 / 32 线程
  * 4. 平均速度、最高峰值、累计流量、实际耗时
  * 5. M-Lab NDT7 下载 / 上传 / 双向测速
  * 6. Cloudflare 接入机房识别
@@ -98,7 +98,7 @@ const rawPlatform = String(args.platform || "cloudflare");
 const platform = platformAliases[rawPlatform] || rawPlatform;
 
 const mode = String(args.mode || "time");
-const direction = String(args.direction || "download");
+const direction = String(args.direction || "both");
 
 function clamp(value, fallback, allowed) {
   const n = typeof value === "number"
@@ -114,8 +114,12 @@ const seconds = clamp(args.seconds, 10, [5, 10, 15, 20, 30]);
 // 默认下载量：20 MB
 const mb = clamp(args.mb, 20, [4, 10, 20, 50, 100]);
 
-// 默认线程数：8，最高支持64线程
-const threads = clamp(args.threads, 8, [1, 2, 4, 8, 16, 32, 64]);
+// 默认线程数：8，最高支持32线程。
+// 插件选项使用中文标签；parseFloat 可解析“2线程”“8线程”，
+// “单线程”则单独映射为 1。
+const rawThreads = String(args.threads == null ? "8线程" : args.threads).trim();
+const threadValue = rawThreads === "单线程" ? 1 : rawThreads;
+const threads = clamp(threadValue, 8, [1, 2, 4, 8, 16, 32]);
 
 const CHUNK = 1024 * 1024;
 const UPLOAD_CHUNK = 256 * 1024;
