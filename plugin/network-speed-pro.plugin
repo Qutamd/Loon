@@ -1,17 +1,22 @@
 #!name = 节点测速
 #!desc = 测试当前节点下载速度、网络延迟及测试耗时，多模式下载、上传、双向测速，支持峰值统计及 M-Lab NDT7
-#!author =中国人民万岁
+#!author = 中国人民万岁
 #!icon = https://is.gd/xUX1sF
 #!tag = 节点测速,网络工具
 #!loon_version = 3.5.1(983)
 
 [Argument]
 platform = select,"Cloudflare（全球）","M-Lab NDT7（Google 测速技术）","LibreSpeed（新加坡服务器）","LibreSpeed（日本服务器）","LibreSpeed（欧洲服务器）","LibreSpeed（美国服务器）",type=string,tag=测速平台,desc=选择测速服务器
-mode = select,"time","size",type=string,tag=测速模式,desc=time(固定时长) ,size(固定数据量)
-direction = select,"download","upload","both",type=string,tag=测速方向,desc=download(下载), upload(上传), both(双向)
+
+mode = select,"time","size",type=string,tag=测速模式,desc=time(固定时长)，size(固定数据量)
+
+direction = select,"both","download","upload",type=string,tag=测速方向,desc=默认双向，先下载后上传
+
 seconds = select,"10秒","5秒","15秒","20秒","30秒",type=string,tag=测试时长,desc=固定时长模式使用
+
 mb = select,"20 MB","4 MB","10 MB","50 MB","100 MB",type=string,tag=下载量,desc=固定数据量模式使用
-threads = select,8,1,2,4,16,32,64,type=number,tag=并发线程,desc=默认8线程，最高64线程
+
+threads = select,"8线程","单线程","2线程","4线程","16线程","32线程",type=string,tag=并发线程,desc=默认8线程，最高32线程
 
 [Script]
 generic then script("https://is.gd/i9StDx", {${platform}, ${mode}, ${direction}, ${seconds}, ${mb}, ${threads}}) with tag="节点测速", img_url="speedometer.system", timeout=180
