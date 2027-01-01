@@ -8,4 +8,4 @@
 #!tag = IP查询,IP质量
 
 [Script]
-generic then script("https://raw.githubusercontent.com/Qutamd/Loon/refs/heads/main/Scripts/ippure.js") with tag="IPPure", img_url="leaf.system", timeout=30
+generic then script("https://is.gd/BZ1t2m") with tag="IPPure", img_url="leaf.system", timeout=30
