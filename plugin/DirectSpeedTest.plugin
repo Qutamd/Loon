@@ -1,9 +1,0 @@
-#!name = 直连网速测试
-#!desc = 一键测直连（DIRECT）网速：下载、上传、延迟。所有测速请求强制直连，不经过任何代理节点，测的是本机宽带/蜂窝的真实速度。测速端点为全球网测（信通院）就近节点。
-#!author = Qutamd
-#!icon = https://raw.githubusercontent.com/Qutamd/Loon/main/icon/speedtest_Pro.png
-#!loon_version = 3.5.1(983)
-#!tag = 工具,测速,直连
-
-[Script]
-generic then script("https://raw.githubusercontent.com/Qutamd/Loon/main/Scripts/direct-speedtest.js") with tag="直连网速测试", img_url="speedometer.system", timeout=120
