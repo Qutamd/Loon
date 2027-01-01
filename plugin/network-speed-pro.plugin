@@ -10,7 +10,7 @@ platform = select,"Cloudflare（全球）","M-Lab NDT7（Google 测速技术）"
 
 mode = select,"time","size",type=string,tag=测速模式,desc=time(固定时长)，size(固定数据量)
 
-direction = select,"both","download","upload",type=string,tag=测速方向,desc=默认双向，先下载后上传
+direction = select,"both","download","upload",type=string,tag=测速方向,desc=both（双向），download（下载），upload（上传）
 
 seconds = select,"10秒","5秒","15秒","20秒","30秒",type=string,tag=测试时长,desc=固定时长模式使用
 
