@@ -1,0 +1,16 @@
+#!name=墨迹天气异常天气提醒
+#!desc=自动定位（同彩云插件，抓系统天气位置）；打开墨迹天气时解析其预警信息并通知；定时检查未来12小时暴雨/雷暴/大风/高温/低温/低能见度，异常时通知。首次使用请打开一次系统天气 App 获取定位。
+#!author=Qutamd
+#!tag=天气提醒
+#!loon_version=3.5.1(998)
+#!homepage=https://github.com/Qutamd/Loon
+#!icon=https://hub.kelee.one/icons/app/MojiWeather.png
+
+[Script]
+http-request https:\/\/((weather-data\.apple)|(api.weather))\.com script-path=https://raw.githubusercontent.com/Qutamd/Loon/main/Scripts/moji-weather-alert.js, require-body=false, tag=墨迹定位
+http-response https:\/\/weather\.api\.moji\.com\/ script-path=https://raw.githubusercontent.com/Qutamd/Loon/main/Scripts/moji-weather-alert.js, require-body=true, tag=墨迹预警解析
+cron "10 7-22/2 * * *" script-path=https://raw.githubusercontent.com/Qutamd/Loon/main/Scripts/moji-weather-alert.js, tag=异常天气检查
+generic script-path=https://raw.githubusercontent.com/Qutamd/Loon/main/Scripts/moji-weather-alert.js, tag=立即检查异常天气, img-url=cloud.bolt.rain.system, timeout=60
+
+[MitM]
+hostname=weather-data.apple.com, api.weather.com, weather.api.moji.com
