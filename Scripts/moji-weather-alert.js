@@ -32,7 +32,9 @@ function extractAlerts(obj, out, depth) {
 
 if (typeof $request !== "undefined" && typeof $response === "undefined") {
   const url = $request.url || "";
-  const m = url.match(/weather\/.*?\/(-?[0-9.]+)\/(-?[0-9.]+)\?/) ||
+  const m = url.match(/\/weather\/[^/]+\/(-?[0-9.]+)\/(-?[0-9.]+)/) ||
+            url.match(/\/availability\/(-?[0-9.]+)\/(-?[0-9.]+)/) ||
+            url.match(/weather\/.*?\/(-?[0-9.]+)\/(-?[0-9.]+)\?/) ||
             url.match(/geocode\/(-?[0-9.]+)\/(-?[0-9.]+)\//) ||
             url.match(/geocode=(-?[0-9.]+),(-?[0-9.]+)/) ||
             url.match(/v2\/availability\/(-?[0-9.]+)\/(-?[0-9.]+)\//);
