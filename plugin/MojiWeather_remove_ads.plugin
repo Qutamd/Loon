@@ -1,0 +1,48 @@
+#!name=墨迹天气去广告（增强版）
+#!desc=在可莉版基础上补开屏与应用内广告拦截：拒绝 ad/adlaunch/ads 等广告域名，移除天气横幅、墨迹看点、时景推荐，精简我的页面。若开屏仍有残留，多为已缓存素材，清除墨迹天气缓存或重装后生效。
+#!openUrl=https://apps.apple.com/app/id434209233
+#!author=Qutamd
+#!tag=去广告
+#!loon_version=3.5.1(998)
+#!homepage=https://github.com/Qutamd/Loon
+#!icon=https://hub.kelee.one/icons/app/MojiWeather.png
+
+[Rule]
+# 开屏广告
+DOMAIN,adlaunch.moji.com,REJECT
+DOMAIN,ad.api.moji.com,REJECT
+DOMAIN,ads.mojicdn.com,REJECT
+# 广告素材与推广
+DOMAIN-SUFFIX,cdn.moji.com,REJECT
+DOMAIN-SUFFIX,app.moji001.com,REJECT
+DOMAIN-SUFFIX,ugc.moji001.com,REJECT
+DOMAIN-SUFFIX,cdn.moji002.com,REJECT
+DOMAIN-SUFFIX,cdn2.moji002.com,REJECT
+DOMAIN-SUFFIX,fds.api.moji.com,REJECT
+# 埋点与第三方广告 SDK
+DOMAIN,v1.log.moji.com,REJECT
+DOMAIN-KEYWORD,me.api.moji.com,REJECT
+DOMAIN-KEYWORD,av1.xdrig.com,REJECT
+DOMAIN-KEYWORD,adash.man.aliyuncs.com,REJECT
+
+[Rewrite]
+# 天气 - 天气横幅
+request if ${url} ~= /^https:\/\/fcard\.api\.moji\.com\/flycard\/flyCard\?/i then reject(404)
+
+# 天气 - 墨迹看点
+request if ${url} ~= /^https:\/\/vdo\.api\.moji\.com\/shortvideo\/card\/subscribe$/i then reject_dict(200)
+# 天气 - 墨迹看点 - 生活圈
+request if ${url} ~= /^https:\/\/vdo\.api\.moji\.com\/shortvideo\/video\/index_flow\?/i then reject_dict(200)
+# 天气 - 墨迹看点 - 达人推荐
+request if ${url} ~= /^https:\/\/vdo\.api\.moji\.com\/shortvideo\/video_user\/hotGuyRcm\?/i then reject_dict(200)
+# 天气 - 墨迹看点 - 关注
+request if ${url} ~= /^https:\/\/vdo\.api\.moji\.com\/shortvideo\/zone\/follow_src_zone\?/i then reject_dict(200)
+
+# 时景 - 关注 - 你可能感兴趣的人
+request if ${url} ~= /^https:\/\/sns\.api\.moji\.com\/user\/dynamic_v9\/json\/someone_interest\?/i then reject_dict(200)
+
+# 我的页面
+response if ${url} ~= /^https:\/\/mme\.api\.moji\.com\/json\/entrance\/list$/i then response.json.jq("del(.entrance_region_res_list[] | select(.region_name == \"皇冠区域\" or .region_name == \"banner区\")) | .entrance_region_res_list[].entrance_res_list |= if . then map(select(.entrance_name | . != \"墨迹钱包\" and . != \"墨圈\")) else . end")
+
+[MitM]
+hostname=fcard.api.moji.com, vdo.api.moji.com, sns.api.moji.com, mme.api.moji.com, psnlz.api.moji.com
